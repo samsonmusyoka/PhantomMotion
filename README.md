@@ -1,7 +1,7 @@
 <!--
 SEO Keywords: mouse jiggler, powershell mouse jiggler, powershell keep awake,
 SetThreadExecutionState, RDP mouse jiggler, human mouse movement, bezier mouse mover,
-user32 mouse_event, SKMusyoka, Samson Musyoka, PhantomMotion, powershell keep awake,
+user32 mouse_event, SKMusyoka, Samson Musyoka, PhantomMotion, samsonmusyoka,
 windows idle reset, mouse mover script, prevent screen lock powershell,
 cursor automation powershell, win32 mouse automation
 -->
@@ -12,10 +12,11 @@ cursor automation powershell, win32 mouse automation
 
 **Created and developed by Samson Musyoka (SKMusyoka)**
 
-[![Author](https://img.shields.io/badge/author-Samson%20Musyoka%20(SKMusyoka)-blue)](https://github.com/SKMusyoka)
+[![Author](https://img.shields.io/badge/author-Samson%20Musyoka%20(SKMusyoka)-blue)](https://github.com/samsonmusyoka)
+[![GitHub](https://img.shields.io/badge/github-samsonmusyoka-181717?logo=github)](https://github.com/samsonmusyoka)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D6)](https://www.microsoft.com/windows)
 [![Language](https://img.shields.io/badge/language-PowerShell%20%2B%20C%23-5391FE)](https://docs.microsoft.com/powershell/)
-[![Version](https://img.shields.io/badge/version-1.0-green)](https://github.com/SKMusyoka/PhantomMotion)
+[![Version](https://img.shields.io/badge/version-1.0-green)](https://github.com/samsonmusyoka/PhantomMotion)
 [![License](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
 ---
@@ -78,5 +79,5 @@ The user-hijack check is **automatically disabled in RDP sessions**, since curso
 ### Option A — Clone the repository
 
 ```powershell
-git clone https://github.com/SKMusyoka/PhantomMotion.git
+git clone https://github.com/samsonmusyoka/PhantomMotion.git
 cd PhantomMotion
