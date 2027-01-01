@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using System.Drawing;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Application = System.Windows.Application;
@@ -11,6 +13,7 @@ using MessageBox = System.Windows.MessageBox;
 using Color = System.Windows.Media.Color;
 using Brush = System.Windows.Media.Brush;
 using Button = System.Windows.Controls.Button;
+using Clipboard = System.Windows.Clipboard;
 
 namespace PhantomMotion;
 
@@ -22,6 +25,9 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer updateTimer;
     private JigglerEngine engine = null!;
     private OverlayWindow? overlayWindow;
+    private ScreenshotResult? lastScreenshot;
+    private bool assistantBusy;
+    private CancellationTokenSource? geminiCancellation;
     private bool isFullOverlayMode;
     private bool updateCheckInProgress;
     private bool allowClose;
@@ -41,7 +47,7 @@ public partial class MainWindow : Window
     public bool FullOverlayCaptureExclusionActive { get; private set; }
     public bool FullOverlayToolWindowActive { get; private set; }
 
-    public MainWindow(bool startInFullOverlay = false)
+    public MainWindow(bool startInFullOverlay = false, bool ignoreSavedOverlay = false)
     {
         InitializeComponent();
         MinimumInterval.Text = settings.MinimumIntervalSeconds.ToString();
@@ -57,7 +63,10 @@ public partial class MainWindow : Window
         RepeatAutoTypeText.IsChecked = settings.RepeatAutoTypeText;
         OverlayEnabled.IsChecked = settings.OverlayEnabled;
         AutoUpdateEnabled.IsChecked = settings.AutoUpdateEnabled;
-        isFullOverlayMode = startInFullOverlay || settings.FullOverlayMode;
+        GeminiKeyStatusText.Text = SecretStore.HasKey
+            ? "API key saved securely for this Windows user."
+            : "No API key saved.";
+        isFullOverlayMode = startInFullOverlay || (!ignoreSavedOverlay && settings.FullOverlayMode);
         FullOverlayModeEnabled.IsChecked = isFullOverlayMode;
         if (isFullOverlayMode)
         {
@@ -140,13 +149,15 @@ public partial class MainWindow : Window
 
     private void Tab_Checked(object sender, RoutedEventArgs e)
     {
-        if (TyperPanel is null || MovementPanel is null || OverlayPanel is null)
+        if (TyperPanel is null || MovementPanel is null || OverlayPanel is null || AssistantPanel is null)
             return;
         bool showTyper = TyperTab.IsChecked == true;
         bool showOverlay = OverlayTab.IsChecked == true;
+        bool showAssistant = AssistantTab.IsChecked == true;
         TyperPanel.Visibility = showTyper ? Visibility.Visible : Visibility.Collapsed;
-        MovementPanel.Visibility = !showTyper && !showOverlay ? Visibility.Visible : Visibility.Collapsed;
+        MovementPanel.Visibility = !showTyper && !showOverlay && !showAssistant ? Visibility.Visible : Visibility.Collapsed;
         OverlayPanel.Visibility = showOverlay ? Visibility.Visible : Visibility.Collapsed;
+        AssistantPanel.Visibility = showAssistant ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateStatus()
@@ -221,6 +232,185 @@ public partial class MainWindow : Window
         {
             UpdateSettingsControls();
         }
+    }
+
+    private async void CaptureScreenshotButton_Click(object sender, RoutedEventArgs e) => await CaptureScreenshotAsync();
+
+    private async Task CaptureScreenshotAsync()
+    {
+        if (assistantBusy)
+            return;
+        assistantBusy = true;
+        CaptureScreenshotButton.IsEnabled = false;
+        AskGeminiButton.IsEnabled = false;
+        CaptureIndicator.Visibility = Visibility.Visible;
+        CaptureStatusText.Text = "CAPTURING SCREEN — visible capture in progress.";
+        try
+        {
+            await Task.Delay(350);
+            ScreenshotResult result = await ScreenshotService.CaptureAsync(CancellationToken.None);
+            lastScreenshot = result;
+            using var stream = new MemoryStream(result.PngBytes);
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.StreamSource = stream;
+            image.EndInit();
+            image.Freeze();
+            ScreenshotPreviewImage.Source = image;
+            ScreenshotPreviewBorder.Visibility = Visibility.Visible;
+            CaptureStatusText.Text = $"Captured {result.Width}×{result.Height}. Saved locally: {result.FilePath}";
+            GeminiStatusText.Text = "Screenshot ready. Add a prompt and choose Ask Gemini.";
+            await Task.Delay(350);
+        }
+        catch (Exception ex)
+        {
+            CaptureStatusText.Text = $"Screenshot failed: {ex.Message}";
+        }
+        finally
+        {
+            CaptureIndicator.Visibility = Visibility.Collapsed;
+            CaptureScreenshotButton.IsEnabled = true;
+            AskGeminiButton.IsEnabled = true;
+            assistantBusy = false;
+        }
+    }
+
+    private void SaveGeminiKeyButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string key = GeminiApiKey.Password;
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                GeminiKeyStatusText.Text = "Enter an API key before saving.";
+                return;
+            }
+            SecretStore.Save(key);
+            GeminiApiKey.Clear();
+            GeminiKeyStatusText.Text = "API key saved securely with Windows DPAPI for this user.";
+        }
+        catch (Exception ex)
+        {
+            GeminiKeyStatusText.Text = $"Could not save the key: {ex.Message}";
+        }
+    }
+
+    private void ClearGeminiKeyButton_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show("Remove the saved Gemini API key from this Windows user profile?",
+            "Clear API key", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+            return;
+        try
+        {
+            SecretStore.Clear();
+            GeminiApiKey.Clear();
+            GeminiKeyStatusText.Text = "Saved API key removed.";
+        }
+        catch (Exception ex)
+        {
+            GeminiKeyStatusText.Text = $"Could not clear the key: {ex.Message}";
+        }
+    }
+
+    private async void AskGeminiButton_Click(object sender, RoutedEventArgs e) => await AskGeminiAsync();
+
+    private async Task AskGeminiAsync()
+    {
+        if (assistantBusy)
+            return;
+        if (lastScreenshot is null)
+        {
+            GeminiStatusText.Text = "Capture a screenshot first.";
+            return;
+        }
+        string? key = SecretStore.Load();
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            GeminiStatusText.Text = "Save a Gemini API key first.";
+            return;
+        }
+        string model = GeminiModel.Text.Trim();
+        string prompt = GeminiPrompt.Text.Trim();
+        if (string.IsNullOrWhiteSpace(prompt))
+            prompt = "Read the screenshot and answer the question concisely.";
+
+        assistantBusy = true;
+        CaptureScreenshotButton.IsEnabled = false;
+        AskGeminiButton.IsEnabled = false;
+        SaveGeminiKeyButton.IsEnabled = false;
+        ClearGeminiKeyButton.IsEnabled = false;
+        GeminiStatusText.Text = "Sending the visible screenshot to Gemini…";
+        geminiCancellation?.Dispose();
+        geminiCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(65));
+        try
+        {
+            string answer = await GeminiService.AskImageAsync(key, model, prompt,
+                lastScreenshot.PngBytes, geminiCancellation.Token);
+            GeminiAnswer.Text = answer;
+            GeminiStatusText.Text = "Answer received. You can copy it or load it into Auto Typer.";
+            AnswerActionStatusText.Text = "Answer ready. Nothing is typed until you choose Use in Auto Typer and Start automation.";
+        }
+        catch (OperationCanceledException)
+        {
+            GeminiStatusText.Text = "Gemini request timed out or was canceled.";
+        }
+        catch (Exception ex)
+        {
+            GeminiStatusText.Text = $"Gemini request failed: {ex.Message}";
+        }
+        finally
+        {
+            CaptureScreenshotButton.IsEnabled = true;
+            AskGeminiButton.IsEnabled = true;
+            SaveGeminiKeyButton.IsEnabled = true;
+            ClearGeminiKeyButton.IsEnabled = true;
+            assistantBusy = false;
+        }
+    }
+
+    private void CopyAnswerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(GeminiAnswer.Text))
+        {
+            AnswerActionStatusText.Text = "There is no answer to copy yet.";
+            return;
+        }
+        try
+        {
+            Clipboard.SetText(GeminiAnswer.Text);
+            AnswerActionStatusText.Text = "Answer copied to the clipboard.";
+        }
+        catch (Exception ex)
+        {
+            AnswerActionStatusText.Text = $"Could not copy the answer: {ex.Message}";
+        }
+    }
+
+    private void TypeAnswerButton_Click(object sender, RoutedEventArgs e) => LoadAnswerIntoAutoTyper();
+
+    internal void LoadAnswerIntoAutoTyper()
+    {
+        if (string.IsNullOrWhiteSpace(GeminiAnswer.Text))
+        {
+            AnswerActionStatusText.Text = "There is no answer to load yet.";
+            return;
+        }
+        if (engine.IsRunning)
+        {
+            AnswerActionStatusText.Text = "Stop the current automation before loading an answer.";
+            return;
+        }
+        AutoTypeText.Text = GeminiAnswer.Text;
+        AutoTypeEnabled.IsChecked = true;
+        RepeatAutoTypeText.IsChecked = false;
+        settings.AutoTypeText = GeminiAnswer.Text;
+        settings.AutoTypeEnabled = true;
+        settings.RepeatAutoTypeText = false;
+        settings.Save();
+        TyperTab.IsChecked = true;
+        AnswerActionStatusText.Text = "Answer loaded into Auto Typer. Click Start automation when ready; a 3-second countdown runs first.";
     }
 
     private void RestoreWindow()
@@ -573,6 +763,7 @@ public partial class MainWindow : Window
         allowClose = true;
         refreshTimer.Stop();
         updateTimer.Stop();
+        geminiCancellation?.Cancel();
         overlayWindow?.Close();
         if (isFullOverlayMode)
             SaveFullOverlayBounds();
@@ -591,6 +782,7 @@ public partial class MainWindow : Window
         allowClose = true;
         refreshTimer.Stop();
         updateTimer.Stop();
+        geminiCancellation?.Cancel();
         overlayWindow?.Close();
         if (isFullOverlayMode)
             SaveFullOverlayBounds();

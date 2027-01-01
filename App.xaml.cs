@@ -12,6 +12,13 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args.Any(value => value.Equals("--ui-test-host", StringComparison.OrdinalIgnoreCase) ||
+                                value.Equals("--assistant-ui-host", StringComparison.OrdinalIgnoreCase) ||
+                                value.EndsWith("-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            Environment.SetEnvironmentVariable("PHANTOMMOTION_DATA_DIR",
+                Path.Combine(Path.GetTempPath(), "PhantomMotion-test-" + Guid.NewGuid().ToString("N")));
+        }
         int applyUpdateIndex = Array.FindIndex(e.Args, value => value.Equals("--apply-update", StringComparison.OrdinalIgnoreCase));
         if (applyUpdateIndex >= 0 && applyUpdateIndex + 3 < e.Args.Length)
         {
@@ -131,6 +138,64 @@ public partial class App : Application
             string result = $"PASS: full overlay rendered to {imagePath}";
             File.WriteAllText(Path.Combine(Path.GetTempPath(), "PhantomMotion-full-overlay-render-test.txt"), result);
             Application.Current.Shutdown(0);
+            return;
+        }
+        if (e.Args.Contains("--assistant-test", StringComparer.OrdinalIgnoreCase))
+        {
+            string[] results =
+            [
+                SecretStore.SmokeTest(),
+                ScreenshotService.SmokeTest(),
+                GeminiService.SmokeTest()
+            ];
+            string result = results.All(value => value.StartsWith("PASS"))
+                ? "PASS: assistant key protection, visible screenshot capture, and Gemini formatting are valid."
+                : string.Join(Environment.NewLine, results);
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "PhantomMotion-assistant-test.txt"), result);
+            Shutdown(result.StartsWith("PASS") ? 0 : 1);
+            return;
+        }
+        if (e.Args.Contains("--assistant-render-test", StringComparer.OrdinalIgnoreCase))
+        {
+            var window = new MainWindow(startInFullOverlay: true);
+            window.Show();
+            window.AssistantTab.IsChecked = true;
+            await Task.Delay(800);
+            window.UpdateLayout();
+            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
+                (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(window);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            string imagePath = Path.Combine(Path.GetTempPath(), "PhantomMotion-assistant.png");
+            using (var stream = File.Create(imagePath))
+                encoder.Save(stream);
+            string result = $"PASS: assistant panel rendered to {imagePath}";
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "PhantomMotion-assistant-render-test.txt"), result);
+            Application.Current.Shutdown(0);
+            return;
+        }
+        if (e.Args.Contains("--assistant-handoff-test", StringComparer.OrdinalIgnoreCase))
+        {
+            var window = new MainWindow();
+            window.GeminiAnswer.Text = "Test answer from Gemini";
+            window.LoadAnswerIntoAutoTyper();
+            bool valid = window.AutoTypeText.Text == "Test answer from Gemini" &&
+                         window.AutoTypeEnabled.IsChecked == true &&
+                         window.RepeatAutoTypeText.IsChecked == false &&
+                         window.TyperTab.IsChecked == true;
+            string result = valid
+                ? "PASS: Gemini answer loaded into Auto Typer with repeat disabled and typer tab selected."
+                : "FAIL: Gemini answer handoff did not update the typer controls.";
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "PhantomMotion-assistant-handoff-test.txt"), result);
+            Application.Current.Shutdown(valid ? 0 : 1);
+            return;
+        }
+        if (e.Args.Contains("--ui-test-host", StringComparer.OrdinalIgnoreCase) ||
+            e.Args.Contains("--assistant-ui-host", StringComparer.OrdinalIgnoreCase))
+        {
+            MainWindow = new MainWindow(ignoreSavedOverlay: true);
+            MainWindow.Show();
             return;
         }
         if (e.Args.Contains("--update-test", StringComparer.OrdinalIgnoreCase))

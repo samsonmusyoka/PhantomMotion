@@ -69,6 +69,8 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="10" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <RadioButton x:Name="MovementTab" GroupName="SettingsTabs" IsChecked="True"
                              Content="MOVEMENT" Style="{StaticResource TabToggle}" Checked="Tab_Checked" />
@@ -76,6 +78,8 @@
                              Content="AUTO TYPER" Style="{StaticResource TabToggle}" Checked="Tab_Checked" />
                 <RadioButton x:Name="OverlayTab" Grid.Column="4" GroupName="SettingsTabs"
                              Content="OVERLAY" Style="{StaticResource TabToggle}" Checked="Tab_Checked" />
+                <RadioButton x:Name="AssistantTab" Grid.Column="6" GroupName="SettingsTabs"
+                             Content="ASSISTANT" Style="{StaticResource TabToggle}" Checked="Tab_Checked" />
             </Grid>
 
             <ScrollViewer x:Name="MovementPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -154,9 +158,69 @@
                 </Border>
                 </StackPanel>
             </ScrollViewer>
+
+            <ScrollViewer x:Name="AssistantPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                <StackPanel Margin="0,14,0,0">
+                    <TextBlock Text="SCREEN ASSISTANT" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock Text="Visible capture only. A red capture indicator appears while the screen is captured."
+                               Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    <Button x:Name="CaptureScreenshotButton" Content="Capture screen" Click="CaptureScreenshotButton_Click"
+                            Background="{StaticResource AccentBrush}" Foreground="#071A15" BorderThickness="0"
+                            FontWeight="SemiBold" Padding="12,8" Margin="0,10,0,0" Cursor="Hand" />
+                    <TextBlock x:Name="CaptureStatusText" Text="No screenshot captured." Foreground="{StaticResource MutedBrush}"
+                               FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    <Border x:Name="ScreenshotPreviewBorder" Background="#0E1622" BorderBrush="#334155" BorderThickness="1"
+                            CornerRadius="8" Padding="6" Margin="0,8,0,0" Visibility="Collapsed">
+                        <Image x:Name="ScreenshotPreviewImage" Stretch="Uniform" MaxHeight="150" />
+                    </Border>
+
+                    <Border Background="{StaticResource PanelBrush}" CornerRadius="8" Padding="12" Margin="0,14,0,0">
+                        <StackPanel>
+                            <TextBlock Text="GEMINI" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" />
+                            <TextBlock Text="API key (stored with Windows DPAPI for this user)" Margin="0,8,0,5" />
+                            <PasswordBox x:Name="GeminiApiKey" MaxLength="300" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="SaveGeminiKeyButton" Content="Save key" Click="SaveGeminiKeyButton_Click"
+                                        Background="{StaticResource AccentBrush}" Foreground="#071A15" BorderThickness="0"
+                                        FontWeight="SemiBold" Padding="12,7" Margin="0,0,8,0" Cursor="Hand" />
+                                <Button x:Name="ClearGeminiKeyButton" Content="Clear key" Click="ClearGeminiKeyButton_Click"
+                                        Background="#263449" Foreground="{StaticResource TextBrush}" BorderThickness="0"
+                                        FontWeight="SemiBold" Padding="12,7" Cursor="Hand" />
+                            </StackPanel>
+                            <TextBlock x:Name="GeminiKeyStatusText" Text="No API key saved." Foreground="{StaticResource MutedBrush}"
+                                       FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            <TextBlock Text="Model" Margin="0,10,0,5" />
+                            <TextBox x:Name="GeminiModel" Text="gemini-3.8-flash" MaxLength="100" />
+                            <TextBlock Text="Prompt" Margin="0,10,0,5" />
+                            <TextBox x:Name="GeminiPrompt" Text="Read the screenshot and answer the question concisely."
+                                     Height="48" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="4000" />
+                            <Button x:Name="AskGeminiButton" Content="Ask Gemini" Click="AskGeminiButton_Click"
+                                    Background="{StaticResource AccentBrush}" Foreground="#071A15" BorderThickness="0"
+                                    FontWeight="SemiBold" Padding="12,8" Margin="0,10,0,0" Cursor="Hand" />
+                            <TextBlock x:Name="GeminiStatusText" Text="Capture a screenshot, then ask Gemini."
+                                       Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            <TextBlock Text="Answer" Margin="0,10,0,5" />
+                            <TextBox x:Name="GeminiAnswer" Height="110" AcceptsReturn="True" TextWrapping="Wrap"
+                                     IsReadOnly="True" VerticalScrollBarVisibility="Auto" />
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="CopyAnswerButton" Content="Copy answer" Click="CopyAnswerButton_Click"
+                                        Background="#263449" Foreground="{StaticResource TextBrush}" BorderThickness="0"
+                                        FontWeight="SemiBold" Padding="12,7" Margin="0,0,8,0" Cursor="Hand" />
+                                <Button x:Name="TypeAnswerButton" Content="Use in Auto Typer" Click="TypeAnswerButton_Click"
+                                        Background="{StaticResource AccentBrush}" Foreground="#071A15" BorderThickness="0"
+                                        FontWeight="SemiBold" Padding="12,7" Cursor="Hand" />
+                            </StackPanel>
+                            <TextBlock x:Name="AnswerActionStatusText" Text="Answers stay on this device unless you send them to Gemini."
+                                       Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
 
-        <TextBlock Grid.Row="3" Text="v1.4.0  •  Windows 10/11 x64  •  Stop hotkey: Ctrl+Alt+Shift+F9"
+        <Border x:Name="CaptureIndicator" Grid.RowSpan="4" BorderBrush="#EF4444" BorderThickness="4"
+                CornerRadius="8" IsHitTestVisible="False" Visibility="Collapsed" />
+        <TextBlock Grid.Row="3" Text="v1.5.0  •  Windows 10/11 x64  •  Stop hotkey: Ctrl+Alt+Shift+F9"
                    Foreground="{StaticResource MutedBrush}" FontSize="11" HorizontalAlignment="Center" />
     </Grid>
 </Window>

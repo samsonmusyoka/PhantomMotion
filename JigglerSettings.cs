@@ -6,8 +6,7 @@ namespace PhantomMotion;
 
 public sealed class JigglerSettings
 {
-    private static readonly string SettingsDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PhantomMotion");
+    private static readonly string SettingsDirectory = AppData.Root;
 
     [JsonIgnore]
     public static string SettingsPath => Path.Combine(SettingsDirectory, "settings.json");

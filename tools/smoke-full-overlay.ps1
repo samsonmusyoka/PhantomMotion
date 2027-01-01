@@ -16,7 +16,7 @@ public class FullOverlayTestWindow {
 }
 '@
 
-$process = Start-Process -FilePath $Executable -PassThru
+$process = Start-Process -FilePath $Executable -ArgumentList "--ui-test-host" -PassThru
 try {
     $deadline = [DateTime]::UtcNow.AddSeconds(15)
     do {

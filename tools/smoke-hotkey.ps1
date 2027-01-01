@@ -11,7 +11,7 @@ function Find-AutomationElement($root, [string]$name, $controlType) {
     return $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
 }
 
-$process = Start-Process -FilePath $Executable -PassThru
+$process = Start-Process -FilePath $Executable -ArgumentList "--ui-test-host" -PassThru
 try {
     $deadline = [DateTime]::UtcNow.AddSeconds(15)
     do {

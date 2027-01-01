@@ -3,6 +3,7 @@ param(
     [string]$ScreenshotPath = (Join-Path $env:TEMP "PhantomMotion-ui.png"),
     [switch]$SelectTyper,
     [switch]$SelectOverlay,
+    [switch]$SelectAssistant,
     [switch]$FullOverlay
 )
 
@@ -23,7 +24,7 @@ public class PhantomWindow {
 }
 "@
 
-$process = Start-Process -FilePath $Executable -PassThru
+$process = Start-Process -FilePath $Executable -ArgumentList "--ui-test-host" -PassThru
 try {
     $deadline = [DateTime]::UtcNow.AddSeconds(15)
     do {
@@ -36,11 +37,11 @@ try {
     [PhantomWindow]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
     [PhantomWindow]::SetWindowPos($process.MainWindowHandle, [IntPtr]::Zero, 0, 0, 0, 0, 0x0041) | Out-Null
     Start-Sleep -Milliseconds 500
-    if ($SelectTyper -or $SelectOverlay) {
+    if ($SelectTyper -or $SelectOverlay -or $SelectAssistant) {
         Add-Type -AssemblyName UIAutomationClient
         Add-Type -AssemblyName UIAutomationTypes
         $root = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
-        $tabName = if ($SelectOverlay) { "OVERLAY" } else { "AUTO TYPER" }
+        $tabName = if ($SelectAssistant) { "ASSISTANT" } elseif ($SelectOverlay) { "OVERLAY" } else { "AUTO TYPER" }
         $condition = New-Object System.Windows.Automation.PropertyCondition (
             [System.Windows.Automation.AutomationElement]::NameProperty, $tabName)
         $tab = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
