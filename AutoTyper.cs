@@ -10,6 +10,7 @@ public sealed class AutoTyper
     private const uint KeyUp = 0x0002;
     private const ushort ReturnKey = 0x0D;
     private const ushort TabKey = 0x09;
+    private const ushort BackspaceKey = 0x08;
     private const uint InputKeyboard = 1;
 
     public static bool IsOwnWindowForeground()
@@ -22,15 +23,20 @@ public sealed class AutoTyper
     }
 
     public static async Task<bool> TypeOnceAsync(string text, int wordsPerMinute,
-        CancellationToken token, Action<int>? onCharacterTyped = null)
+        CancellationToken token, Action<int>? onCharacterTyped = null, int dwellMilliseconds = 40,
+        bool burstMode = true, int correctionPercent = 2)
     {
         if (string.IsNullOrEmpty(text) || wordsPerMinute < 20 || wordsPerMinute > 300)
             return false;
+        dwellMilliseconds = Math.Clamp(dwellMilliseconds, 10, 150);
+        correctionPercent = Math.Clamp(correctionPercent, 0, 10);
 
         text = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
         var random = Random.Shared;
         var elements = StringInfo.GetTextElementEnumerator(text);
         int typed = 0;
+        int burstLength = random.Next(3, 9);
+        int burstPosition = 0;
         double baseDelay = 60000.0 / (wordsPerMinute * 5.0);
 
         while (elements.MoveNext())
@@ -42,25 +48,32 @@ public sealed class AutoTyper
             string element = elements.GetTextElement();
             if (element == "\n")
             {
-                SendVirtualKey(ReturnKey);
+                await SendVirtualKeyAsync(ReturnKey, dwellMilliseconds, token);
             }
             else if (element == "\t")
             {
-                SendVirtualKey(TabKey);
+                await SendVirtualKeyAsync(TabKey, dwellMilliseconds, token);
             }
             else if (element.Length == 1)
             {
-                SendUnicode(element[0]);
+                if (correctionPercent > 0 && char.IsLetterOrDigit(element[0]) && random.Next(100) < correctionPercent)
+                {
+                    char mistake = GetAdjacentMistake(element[0], random);
+                    await SendUnicodeAsync(mistake, dwellMilliseconds, token);
+                    await SendVirtualKeyAsync(BackspaceKey, dwellMilliseconds, token);
+                    await Task.Delay(random.Next(30, 81), token);
+                }
+                await SendUnicodeAsync(element[0], dwellMilliseconds, token);
             }
             else if (element.Length == 2 && char.IsSurrogatePair(element[0], element[1]))
             {
                 foreach (char value in element)
-                    SendUnicode(value);
+                    await SendUnicodeAsync(value, dwellMilliseconds, token);
             }
             else
             {
                 foreach (char value in element.Normalize(NormalizationForm.FormC))
-                    SendUnicode(value);
+                    await SendUnicodeAsync(value, dwellMilliseconds, token);
             }
 
             typed++;
@@ -69,9 +82,22 @@ public sealed class AutoTyper
             double delay = baseDelay * variation;
             if (".,!?;:".Contains(element, StringComparison.Ordinal))
                 delay += random.Next(120, 351);
+            else if (char.IsUpper(element[0]) || char.IsSymbol(element[0]))
+                delay += random.Next(40, 121);
             else if (char.IsWhiteSpace(element[0]))
                 delay += random.Next(70, 181);
             await Task.Delay((int)Math.Min(1500, delay), token);
+
+            if (burstMode)
+            {
+                burstPosition++;
+                if (burstPosition >= burstLength)
+                {
+                    await Task.Delay(random.Next(300, 1201), token);
+                    burstPosition = 0;
+                    burstLength = random.Next(3, 9);
+                }
+            }
         }
         return true;
     }
@@ -80,24 +106,35 @@ public sealed class AutoTyper
         ? "PASS: Unicode SendInput layout is valid for x64."
         : $"FAIL: Unexpected INPUT size {Marshal.SizeOf<NativeMethods.INPUT>()}.";
 
-    private static void SendUnicode(char value)
+    private static async Task SendUnicodeAsync(char value, int dwellMilliseconds, CancellationToken token)
     {
         var inputs = new[]
         {
             CreateKey(0, value, UnicodeKeyDown),
-            CreateKey(0, value, UnicodeKeyDown | KeyUp)
         };
         Send(inputs);
+        await Task.Delay(dwellMilliseconds, token);
+        Send([CreateKey(0, value, UnicodeKeyDown | KeyUp)]);
     }
 
-    private static void SendVirtualKey(ushort key)
+    private static async Task SendVirtualKeyAsync(ushort key, int dwellMilliseconds, CancellationToken token)
     {
         var inputs = new[]
         {
             CreateKey(key, 0, 0),
-            CreateKey(key, 0, KeyUp)
         };
         Send(inputs);
+        await Task.Delay(dwellMilliseconds, token);
+        Send([CreateKey(key, 0, KeyUp)]);
+    }
+
+    private static char GetAdjacentMistake(char value, Random random)
+    {
+        if (char.IsDigit(value))
+            return value == '0' ? '1' : (char)(value - 1);
+        char lower = char.ToLowerInvariant(value);
+        char mistake = lower == 'a' ? 'b' : (char)(lower - 1);
+        return char.IsUpper(value) ? char.ToUpperInvariant(mistake) : mistake;
     }
 
     private static NativeMethods.INPUT CreateKey(ushort virtualKey, ushort scanCode, uint flags) => new()

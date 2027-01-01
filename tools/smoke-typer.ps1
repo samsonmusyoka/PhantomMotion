@@ -2,34 +2,73 @@ param([Parameter(Mandatory = $true)][string]$Executable)
 
 $ErrorActionPreference = "Stop"
 $Executable = (Resolve-Path $Executable).Path
-Add-Type @"
+Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
-public class TyperTestWindow {
-    [DllImport("user32.dll")] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr window, StringBuilder text, int maxLength);
-    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
-    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
-    [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint current, uint target, bool attach);
-    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
-    [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr window);
-    [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr window);
-    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
-    public static void ForceForeground(IntPtr window) {
-        uint processId;
-        uint foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), out processId);
-        uint currentThread = GetCurrentThreadId();
-        AttachThreadInput(currentThread, foregroundThread, true);
-        ShowWindow(window, 1);
-        BringWindowToTop(window);
-        SetForegroundWindow(window);
-        SetFocus(window);
-        AttachThreadInput(currentThread, foregroundThread, false);
+public sealed class TyperDesktop {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct STARTUPINFO {
+        public int cb;
+        public string lpReserved;
+        public string lpDesktop;
+        public string lpTitle;
+        public int dwX;
+        public int dwY;
+        public int dwXSize;
+        public int dwYSize;
+        public int dwXCountChars;
+        public int dwYCountChars;
+        public int dwFillAttribute;
+        public uint dwFlags;
+        public short wShowWindow;
+        public short cbReserved2;
+        public IntPtr lpReserved2;
+        public IntPtr hStdInput;
+        public IntPtr hStdOutput;
+        public IntPtr hStdError;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROCESS_INFORMATION {
+        public IntPtr hProcess;
+        public IntPtr hThread;
+        public uint dwProcessId;
+        public uint dwThreadId;
+    }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr CreateDesktopW(string desktop, IntPtr device, IntPtr mode, uint flags, uint access, IntPtr security);
+    [DllImport("user32.dll")]
+    public static extern bool CloseDesktop(IntPtr desktop);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
+    [DllImport("user32.dll")]
+    public static extern bool SwitchDesktop(IntPtr desktop);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool CreateProcessW(string application, StringBuilder commandLine, IntPtr processAttributes,
+        IntPtr threadAttributes, bool inheritHandles, uint creationFlags, IntPtr environment, string currentDirectory,
+        ref STARTUPINFO startupInfo, out PROCESS_INFORMATION processInformation);
+    [DllImport("kernel32.dll")]
+    public static extern bool CloseHandle(IntPtr handle);
+    public static IntPtr Create(string name) {
+        IntPtr desktop = CreateDesktopW(name, IntPtr.Zero, IntPtr.Zero, 0, 0x01FF, IntPtr.Zero);
+        if (desktop == IntPtr.Zero) throw new InvalidOperationException("CreateDesktop failed: " + Marshal.GetLastWin32Error());
+        return desktop;
+    }
+    public static int StartOnDesktop(string executable, string arguments, string desktopName) {
+        var startup = new STARTUPINFO();
+        startup.cb = Marshal.SizeOf<STARTUPINFO>();
+        startup.lpDesktop = desktopName;
+        var commandLine = new StringBuilder("\"" + executable + "\" " + arguments);
+        PROCESS_INFORMATION process;
+        if (!CreateProcessW(executable, commandLine, IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero,
+            AppDomain.CurrentDomain.BaseDirectory, ref startup, out process))
+            throw new InvalidOperationException("CreateProcess failed: " + Marshal.GetLastWin32Error());
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        return (int)process.dwProcessId;
     }
 }
-"@
+'@
 
 $testDirectory = Join-Path $env:TEMP ("PhantomMotion-typer-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $testDirectory | Out-Null
@@ -48,15 +87,14 @@ public sealed class TargetForm : Form {
         TopMost = true;
         input.Multiline = true;
         input.Dock = DockStyle.Fill;
-        input.KeyPress += (sender, args) => File.AppendAllText(
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "keys.txt"), ((int)args.KeyChar).ToString() + ",");
         Controls.Add(input);
         ActiveControl = input;
-        Shown += (sender, args) => input.Focus();
+        Shown += (sender, args) => { Activate(); input.Focus(); };
         var timer = new System.Windows.Forms.Timer { Interval = 200 };
         timer.Tick += (sender, args) => {
-            File.WriteAllText(
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "typed.txt"), input.Text);
+            Activate();
+            input.Focus();
+            File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "typed.txt"), input.Text);
         };
         timer.Start();
     }
@@ -68,46 +106,52 @@ public sealed class TargetForm : Form {
 }
 "@
 
-$target = Start-Process -FilePath $targetExecutable -PassThru
+$desktopName = "PhantomMotionTyper" + [guid]::NewGuid().ToString("N")
+$desktop = [IntPtr]::Zero
+$originalDesktop = [IntPtr]::Zero
+$target = $null
 $typer = $null
 try {
+    $desktop = [TyperDesktop]::Create($desktopName)
+    $originalDesktop = [TyperDesktop]::OpenInputDesktop(0, $false, 0x0101)
+    if ($originalDesktop -eq [IntPtr]::Zero) { throw "Could not open the current input desktop." }
+    if (-not [TyperDesktop]::SwitchDesktop($desktop)) { throw "Could not switch to the isolated test desktop." }
+    $targetPid = [TyperDesktop]::StartOnDesktop($targetExecutable, "", $desktopName)
+    $target = [System.Diagnostics.Process]::GetProcessById($targetPid)
+    $typedFile = Join-Path $testDirectory "typed.txt"
     $deadline = [DateTime]::UtcNow.AddSeconds(10)
-    do {
+    while (-not (Test-Path $typedFile) -and [DateTime]::UtcNow -lt $deadline) {
         Start-Sleep -Milliseconds 250
-        $target.Refresh()
-        if ($target.HasExited) { throw "The typer test target exited before the test could start." }
-    } while ($target.MainWindowHandle -eq [IntPtr]::Zero -and [DateTime]::UtcNow -lt $deadline)
-    if ($target.MainWindowHandle -eq [IntPtr]::Zero) { throw "The typer test target did not open." }
-    [TyperTestWindow]::SetForegroundWindow($target.MainWindowHandle) | Out-Null
-    Start-Sleep -Milliseconds 500
+    }
+    if (-not (Test-Path $typedFile)) { throw "The isolated typer target did not become ready." }
 
     $expected = "PhantomMotion auto typer " + [char]0x2713 + " 123"
     $textFile = Join-Path $testDirectory "input.txt"
     [System.IO.File]::WriteAllText($textFile, $expected, (New-Object System.Text.UTF8Encoding($false)))
-    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
-    $startInfo.FileName = $Executable
-    $startInfo.UseShellExecute = $false
-    $startInfo.Arguments = '--typer-test-file "' + $textFile + '" --typer-delay 1500'
-    $typer = [System.Diagnostics.Process]::Start($startInfo)
-    [TyperTestWindow]::ForceForeground($target.MainWindowHandle) | Out-Null
-    $typer.WaitForExit()
-    if ($typer.ExitCode -ne 0) {
-        throw "Typer test exited with code $($typer.ExitCode): $(Get-Content "$env:TEMP/PhantomMotion-typer-test.txt")"
-    }
+    $arguments = '--typer-test-file "' + $textFile + '" --typer-delay 1500'
+    $typerPid = [TyperDesktop]::StartOnDesktop($Executable, $arguments, $desktopName)
+    $typer = [System.Diagnostics.Process]::GetProcessById($typerPid)
+    if (-not $typer.WaitForExit(45000)) { throw "The isolated typer test timed out." }
+    $report = Get-Content "$env:TEMP/PhantomMotion-typer-test.txt" -Raw
+    if (-not $report.StartsWith("PASS:")) { throw "Typer test failed: $report" }
 
     Start-Sleep -Milliseconds 600
-    [string]$actual = [System.IO.File]::ReadAllText((Join-Path $testDirectory "typed.txt"), [System.Text.Encoding]::UTF8)
+    [string]$actual = [System.IO.File]::ReadAllText($typedFile, [System.Text.Encoding]::UTF8)
     $actual = $actual.TrimEnd([char]13, [char]10)
     if ($actual -ne $expected) {
-        $keys = if (Test-Path (Join-Path $testDirectory "keys.txt")) { Get-Content -LiteralPath (Join-Path $testDirectory "keys.txt") -Raw } else { "none" }
-        throw "Typed text mismatch. Expected '$expected', got '$actual'. Key events: $keys"
+        throw "Typed text mismatch. Expected '$expected', got '$actual'."
     }
-    Write-Output "PASS: typed exact Unicode text into the foreground app: $expected"
+    Write-Output "PASS: typed exact Unicode text in an isolated foreground app: $expected"
 }
 finally {
     if ($typer -and -not $typer.HasExited) { Stop-Process -Id $typer.Id -Force }
     if ($target -and -not $target.HasExited) { Stop-Process -Id $target.Id -Force }
     if ($typer) { $typer.Dispose() }
     if ($target) { $target.Dispose() }
+    if ($originalDesktop -ne [IntPtr]::Zero) {
+        [TyperDesktop]::SwitchDesktop($originalDesktop) | Out-Null
+        [TyperDesktop]::CloseDesktop($originalDesktop) | Out-Null
+    }
+    if ($desktop -ne [IntPtr]::Zero) { [TyperDesktop]::CloseDesktop($desktop) | Out-Null }
     Remove-Item -LiteralPath $testDirectory -Recurse -Force
 }

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -9,6 +10,7 @@ using Application = System.Windows.Application;
 using MessageBox = System.Windows.MessageBox;
 using Color = System.Windows.Media.Color;
 using Brush = System.Windows.Media.Brush;
+using Button = System.Windows.Controls.Button;
 
 namespace PhantomMotion;
 
@@ -20,16 +22,26 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer updateTimer;
     private JigglerEngine engine = null!;
     private OverlayWindow? overlayWindow;
+    private bool isFullOverlayMode;
     private bool updateCheckInProgress;
     private bool allowClose;
     private bool isExiting;
     private bool trayHintShown;
+    private bool hasNormalWindowBounds;
+    private bool applyingOverlayStyles;
+    private double normalWindowLeft;
+    private double normalWindowTop;
+    private double normalWindowWidth = 560;
+    private double normalWindowHeight = 650;
     private HwndSource? windowSource;
     private IntPtr windowHandle;
     private const int StopHotkeyId = 0x5132;
     private const uint HotkeyModifiers = 0x0002 | 0x0001 | 0x0004 | 0x4000;
 
-    public MainWindow()
+    public bool FullOverlayCaptureExclusionActive { get; private set; }
+    public bool FullOverlayToolWindowActive { get; private set; }
+
+    public MainWindow(bool startInFullOverlay = false)
     {
         InitializeComponent();
         MinimumInterval.Text = settings.MinimumIntervalSeconds.ToString();
@@ -39,9 +51,21 @@ public partial class MainWindow : Window
         AutoTypeEnabled.IsChecked = settings.AutoTypeEnabled;
         AutoTypeText.Text = settings.AutoTypeText;
         TypingSpeed.Value = settings.TypingWordsPerMinute;
+        TypingDwell.Value = settings.TypingDwellMilliseconds;
+        TypingBurstMode.IsChecked = settings.TypingBurstMode;
+        TypingCorrection.Value = settings.TypingCorrectionPercent;
         RepeatAutoTypeText.IsChecked = settings.RepeatAutoTypeText;
         OverlayEnabled.IsChecked = settings.OverlayEnabled;
         AutoUpdateEnabled.IsChecked = settings.AutoUpdateEnabled;
+        isFullOverlayMode = startInFullOverlay || settings.FullOverlayMode;
+        FullOverlayModeEnabled.IsChecked = isFullOverlayMode;
+        if (isFullOverlayMode)
+        {
+            normalWindowLeft = (SystemParameters.PrimaryScreenWidth - normalWindowWidth) / 2;
+            normalWindowTop = (SystemParameters.PrimaryScreenHeight - normalWindowHeight) / 2;
+            hasNormalWindowBounds = true;
+            ConfigureFullOverlayWindow();
+        }
         engine = new JigglerEngine(settings);
 
         trayIcon = new System.Windows.Forms.NotifyIcon
@@ -55,6 +79,7 @@ public partial class MainWindow : Window
         trayIcon.ContextMenuStrip.Items.Add("Minimize to tray", null, (_, _) => MinimizeToTrayNow());
         trayIcon.ContextMenuStrip.Items.Add("Start / Stop", null, async (_, _) => await ToggleAsync());
         trayIcon.ContextMenuStrip.Items.Add("Toggle privacy overlay", null, (_, _) => OverlayEnabled_Click(this, new RoutedEventArgs()));
+        trayIcon.ContextMenuStrip.Items.Add("Toggle full-window overlay", null, (_, _) => ToggleFullOverlayMode());
         trayIcon.ContextMenuStrip.Items.Add("Exit", null, (_, _) => ExitApplication());
         trayIcon.DoubleClick += (_, _) => RestoreWindow();
 
@@ -69,6 +94,7 @@ public partial class MainWindow : Window
         {
             UpdateSettingsControls();
             SetOverlayEnabled(settings.OverlayEnabled);
+            UpdateFullOverlayStatus();
             if (settings.AutoUpdateEnabled)
                 await CheckForUpdatesAsync(false);
         };
@@ -81,7 +107,12 @@ public partial class MainWindow : Window
             }
         };
         Closing += OnClosing;
-        SourceInitialized += (_, _) => RegisterStopHotkey();
+        SourceInitialized += (_, _) =>
+        {
+            RegisterStopHotkey();
+            if (isFullOverlayMode)
+                ApplyFullOverlayPrivacyStyles();
+        };
     }
 
     private void UpdateSettingsControls()
@@ -94,6 +125,9 @@ public partial class MainWindow : Window
         AutoTypeEnabled.IsEnabled = !running;
         AutoTypeText.IsEnabled = !running;
         TypingSpeed.IsEnabled = !running;
+        TypingDwell.IsEnabled = !running;
+        TypingBurstMode.IsEnabled = !running;
+        TypingCorrection.IsEnabled = !running;
         RepeatAutoTypeText.IsEnabled = !running;
         StartButton.Content = running ? "Stop automation" : "Start automation";
         StartButton.Background = running
@@ -117,6 +151,7 @@ public partial class MainWindow : Window
 
     private void UpdateStatus()
     {
+        EnsureFullOverlayStyles();
         bool running = engine.IsRunning;
         StatusText.Text = running ? "Running" : "Ready";
         DetailText.Text = running
@@ -145,6 +180,9 @@ public partial class MainWindow : Window
         settings.AutoTypeEnabled = AutoTypeEnabled.IsChecked == true;
         settings.AutoTypeText = AutoTypeText.Text;
         settings.TypingWordsPerMinute = (int)TypingSpeed.Value;
+        settings.TypingDwellMilliseconds = (int)TypingDwell.Value;
+        settings.TypingBurstMode = TypingBurstMode.IsChecked == true;
+        settings.TypingCorrectionPercent = (int)TypingCorrection.Value;
         settings.RepeatAutoTypeText = RepeatAutoTypeText.IsChecked == true;
         if (settings.AutoTypeEnabled && string.IsNullOrWhiteSpace(settings.AutoTypeText))
         {
@@ -205,6 +243,206 @@ public partial class MainWindow : Window
             Hide();
         else
             WindowState = WindowState.Minimized;
+    }
+
+    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!isFullOverlayMode || e.ChangedButton != MouseButton.Left || IsInsideButton(e.OriginalSource as DependencyObject))
+            return;
+        DragMove();
+    }
+
+    private static bool IsInsideButton(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is Button)
+                return true;
+            source = VisualTreeHelper.GetParent(source);
+        }
+        return false;
+    }
+
+    private void FullOverlayMode_Checked(object sender, RoutedEventArgs e) => FullOverlayModeChanged(true);
+
+    private void FullOverlayMode_Unchecked(object sender, RoutedEventArgs e) => FullOverlayModeChanged(false);
+
+    private void FullOverlayModeChanged(bool enabled)
+    {
+        if (engine is null || FullOverlayModeEnabled is null || FullOverlayStatusText is null)
+            return;
+        ToggleFullOverlayMode(enabled);
+    }
+
+    private void OverlayReturnButton_Click(object sender, RoutedEventArgs e)
+    {
+        FullOverlayModeEnabled.IsChecked = false;
+        ToggleFullOverlayMode(false);
+    }
+
+    private void ToggleFullOverlayMode() => ToggleFullOverlayMode(!isFullOverlayMode);
+
+    private void ToggleFullOverlayMode(bool enabled)
+    {
+        if (enabled == isFullOverlayMode)
+            return;
+        try
+        {
+            Hide();
+            if (enabled)
+            {
+                if (!hasNormalWindowBounds)
+                {
+                    normalWindowLeft = Left;
+                    normalWindowTop = Top;
+                    normalWindowWidth = Width;
+                    normalWindowHeight = Height;
+                    hasNormalWindowBounds = true;
+                }
+                isFullOverlayMode = true;
+                settings.FullOverlayMode = true;
+                ConfigureFullOverlayWindow();
+                ApplyFullOverlayPrivacyStyles();
+            }
+            else
+            {
+                SaveFullOverlayBounds();
+                isFullOverlayMode = false;
+                settings.FullOverlayMode = false;
+                RestoreNormalWindow();
+                ClearFullOverlayPrivacyStyles();
+            }
+            settings.Save();
+            FullOverlayModeEnabled.IsChecked = isFullOverlayMode;
+            Show();
+            if (isFullOverlayMode)
+                Dispatcher.BeginInvoke(new Action(ApplyFullOverlayPrivacyStyles), DispatcherPriority.Render);
+            else
+            {
+                ClearFullOverlayPrivacyStyles();
+                Dispatcher.BeginInvoke(new Action(ClearFullOverlayPrivacyStyles), DispatcherPriority.Render);
+            }
+            Activate();
+            UpdateFullOverlayStatus();
+        }
+        catch (Exception ex)
+        {
+            FullOverlayModeEnabled.IsChecked = isFullOverlayMode;
+            FullOverlayStatusText.Text = $"Could not change overlay mode: {ex.Message}";
+            Show();
+        }
+    }
+
+    private void ConfigureFullOverlayWindow()
+    {
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.CanResize;
+        Topmost = true;
+        ShowInTaskbar = false;
+        AllowsTransparency = false;
+        Background = (Brush)FindResource("BackgroundBrush");
+        MinWidth = 420;
+        MinHeight = 520;
+        Width = Math.Clamp(settings.FullOverlayWidth, MinWidth,
+            Math.Max(MinWidth, SystemParameters.VirtualScreenWidth));
+        Height = Math.Clamp(settings.FullOverlayHeight, MinHeight,
+            Math.Max(MinHeight, SystemParameters.VirtualScreenHeight));
+        Left = Math.Clamp(settings.FullOverlayLeft, SystemParameters.VirtualScreenLeft,
+            SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - Width);
+        Top = Math.Clamp(settings.FullOverlayTop, SystemParameters.VirtualScreenTop,
+            SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - Height);
+        OverlayReturnButton.Visibility = Visibility.Visible;
+        OverlayModeBadge.Visibility = Visibility.Visible;
+    }
+
+    private void RestoreNormalWindow()
+    {
+        WindowStyle = WindowStyle.SingleBorderWindow;
+        ResizeMode = ResizeMode.NoResize;
+        Topmost = false;
+        ShowInTaskbar = true;
+        AllowsTransparency = false;
+        MinWidth = 0;
+        MinHeight = 0;
+        Width = normalWindowWidth;
+        Height = normalWindowHeight;
+        Left = normalWindowLeft;
+        Top = normalWindowTop;
+        OverlayReturnButton.Visibility = Visibility.Collapsed;
+        OverlayModeBadge.Visibility = Visibility.Collapsed;
+    }
+
+    private void ApplyFullOverlayPrivacyStyles()
+    {
+        IntPtr handle = new WindowInteropHelper(this).Handle;
+        long current = NativeMethods.GetWindowLongPtr(handle, NativeMethods.GwlExStyle).ToInt64();
+        long updated = current | NativeMethods.WsExToolWindow | NativeMethods.WsExTopmost;
+        NativeMethods.SetWindowLongPtr(handle, NativeMethods.GwlExStyle, new IntPtr(updated));
+        NativeMethods.SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0020);
+        long actual = NativeMethods.GetWindowLongPtr(handle, NativeMethods.GwlExStyle).ToInt64();
+        FullOverlayToolWindowActive = (actual & NativeMethods.WsExToolWindow) != 0;
+        FullOverlayCaptureExclusionActive = NativeMethods.SetWindowDisplayAffinity(handle, NativeMethods.WdaExcludeFromCapture);
+        Topmost = true;
+    }
+
+    private void EnsureFullOverlayStyles()
+    {
+        if (applyingOverlayStyles)
+            return;
+        IntPtr handle = windowHandle != IntPtr.Zero ? windowHandle : new WindowInteropHelper(this).Handle;
+        long style = NativeMethods.GetWindowLongPtr(handle, NativeMethods.GwlExStyle).ToInt64();
+        uint affinity = 0;
+        NativeMethods.GetWindowDisplayAffinity(handle, out affinity);
+        if (!isFullOverlayMode)
+        {
+            if (affinity != 0)
+                ClearFullOverlayPrivacyStyles();
+            return;
+        }
+        if ((style & (long)(NativeMethods.WsExToolWindow | NativeMethods.WsExTopmost)) ==
+            (long)(NativeMethods.WsExToolWindow | NativeMethods.WsExTopmost) &&
+            affinity == NativeMethods.WdaExcludeFromCapture)
+            return;
+        applyingOverlayStyles = true;
+        try
+        {
+            ApplyFullOverlayPrivacyStyles();
+        }
+        finally
+        {
+            applyingOverlayStyles = false;
+        }
+    }
+
+    private void ClearFullOverlayPrivacyStyles()
+    {
+        IntPtr handle = new WindowInteropHelper(this).Handle;
+        long current = NativeMethods.GetWindowLongPtr(handle, NativeMethods.GwlExStyle).ToInt64();
+        long updated = current & ~(long)(NativeMethods.WsExToolWindow | NativeMethods.WsExTopmost);
+        NativeMethods.SetWindowLongPtr(handle, NativeMethods.GwlExStyle, new IntPtr(updated));
+        NativeMethods.SetWindowPos(handle, new IntPtr(-2), 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0020);
+        NativeMethods.SetWindowDisplayAffinity(handle, 0);
+        FullOverlayToolWindowActive = false;
+        FullOverlayCaptureExclusionActive = false;
+    }
+
+    private void SaveFullOverlayBounds()
+    {
+        settings.FullOverlayLeft = Left;
+        settings.FullOverlayTop = Top;
+        settings.FullOverlayWidth = Width;
+        settings.FullOverlayHeight = Height;
+    }
+
+    private void UpdateFullOverlayStatus()
+    {
+        if (FullOverlayStatusText is null)
+            return;
+        FullOverlayStatusText.Text = !isFullOverlayMode
+            ? "Full-window overlay is off."
+            : FullOverlayCaptureExclusionActive
+                ? "Full overlay active: capture-excluded, topmost, resizable, draggable, and hidden from taskbar/Alt+Tab."
+                : "Full overlay active, but Windows capture exclusion is unavailable on this system.";
     }
 
     private void OverlayEnabled_Click(object sender, RoutedEventArgs e)
@@ -336,6 +574,8 @@ public partial class MainWindow : Window
         refreshTimer.Stop();
         updateTimer.Stop();
         overlayWindow?.Close();
+        if (isFullOverlayMode)
+            SaveFullOverlayBounds();
         await engine.StopAsync();
         ReleaseStopHotkey();
         trayIcon.Visible = false;
@@ -352,6 +592,8 @@ public partial class MainWindow : Window
         refreshTimer.Stop();
         updateTimer.Stop();
         overlayWindow?.Close();
+        if (isFullOverlayMode)
+            SaveFullOverlayBounds();
         await engine.StopAsync();
         ReleaseStopHotkey();
         trayIcon.Visible = false;
@@ -370,6 +612,16 @@ public partial class MainWindow : Window
 
     private IntPtr WndProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (isFullOverlayMode && message == 0x007A && !applyingOverlayStyles)
+        {
+            applyingOverlayStyles = true;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (isFullOverlayMode)
+                    ApplyFullOverlayPrivacyStyles();
+                applyingOverlayStyles = false;
+            }), DispatcherPriority.Render);
+        }
         if (message == 0x0312 && wParam.ToInt32() == StopHotkeyId)
         {
             handled = true;

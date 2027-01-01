@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Application = System.Windows.Application;
 using MessageBox = System.Windows.MessageBox;
 
@@ -70,8 +72,9 @@ public partial class App : Application
                 int delayIndex = Array.FindIndex(e.Args, value => value.Equals("--typer-delay", StringComparison.OrdinalIgnoreCase));
                 if (delayIndex >= 0 && delayIndex + 1 < e.Args.Length && int.TryParse(e.Args[delayIndex + 1], out int delayMs))
                     await Task.Delay(Math.Clamp(delayMs, 0, 10000));
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-                bool completed = await AutoTyper.TypeOnceAsync(text, 300, timeout.Token);
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                bool completed = await AutoTyper.TypeOnceAsync(text, 120, timeout.Token,
+                    dwellMilliseconds: 40, burstMode: true, correctionPercent: 2);
                 string result = completed ? $"PASS: typed {text.Length} characters into the foreground app." : "FAIL: no text was typed.";
                 File.WriteAllText(reportPath, result);
                 Shutdown(completed ? 0 : 1);
@@ -95,6 +98,39 @@ public partial class App : Application
             File.WriteAllText(Path.Combine(Path.GetTempPath(), "PhantomMotion-overlay-test.txt"), result);
             overlay.Close();
             Shutdown(result.StartsWith("PASS") ? 0 : 1);
+            return;
+        }
+        if (e.Args.Contains("--full-overlay-test", StringComparer.OrdinalIgnoreCase))
+        {
+            var window = new MainWindow(startInFullOverlay: true);
+            window.Show();
+            await Task.Delay(700);
+            string result = window.FullOverlayCaptureExclusionActive && window.FullOverlayToolWindowActive &&
+                            window.Topmost && !window.ShowInTaskbar && window.WindowStyle == WindowStyle.None &&
+                            window.ResizeMode == ResizeMode.CanResize
+                ? "PASS: full overlay is capture-excluded, opaque, topmost, resizable, and taskbar-hidden."
+                : $"FAIL: capture={window.FullOverlayCaptureExclusionActive}, toolWindow={window.FullOverlayToolWindowActive}, topmost={window.Topmost}, taskbar={window.ShowInTaskbar}, style={window.WindowStyle}, resize={window.ResizeMode}.";
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "PhantomMotion-full-overlay-test.txt"), result);
+            Application.Current.Shutdown(result.StartsWith("PASS") ? 0 : 1);
+            return;
+        }
+        if (e.Args.Contains("--full-overlay-render-test", StringComparer.OrdinalIgnoreCase))
+        {
+            var window = new MainWindow(startInFullOverlay: true);
+            window.Show();
+            await Task.Delay(800);
+            window.UpdateLayout();
+            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
+                (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(window);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            string imagePath = Path.Combine(Path.GetTempPath(), "PhantomMotion-full-overlay.png");
+            using (var stream = File.Create(imagePath))
+                encoder.Save(stream);
+            string result = $"PASS: full overlay rendered to {imagePath}";
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "PhantomMotion-full-overlay-render-test.txt"), result);
+            Application.Current.Shutdown(0);
             return;
         }
         if (e.Args.Contains("--update-test", StringComparer.OrdinalIgnoreCase))

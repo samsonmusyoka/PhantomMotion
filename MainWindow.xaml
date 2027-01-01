@@ -12,7 +12,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
+        <Grid Grid.Row="0" MouseLeftButtonDown="Header_MouseLeftButtonDown">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -20,15 +20,25 @@
             </Grid.ColumnDefinitions>
             <Image Source="assets/phantom-brand.png" Width="58" Height="58" Margin="0,0,14,0" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Text="PHANTOMMOTION" FontSize="13" FontWeight="SemiBold"
-                           Foreground="{StaticResource AccentBrush}" />
-                <TextBlock Text="Human-like mouse movement &amp; typing" FontSize="21" FontWeight="SemiBold" Margin="0,3,0,0" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="PHANTOMMOTION" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{StaticResource AccentBrush}" />
+                    <TextBlock x:Name="OverlayModeBadge" Text="FLOATING" FontSize="10" FontWeight="SemiBold"
+                               Foreground="#071A15" Background="{StaticResource AccentBrush}"
+                               Padding="5,2" Margin="8,0,0,0" Visibility="Collapsed" />
+                </StackPanel>
+                <TextBlock Text="Mouse movement &amp; auto typer" FontSize="21" FontWeight="SemiBold" Margin="0,3,0,0" />
                 <TextBlock Text="Keep Windows awake and type naturally in the background."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,0,0" />
             </StackPanel>
-            <Button Grid.Column="2" x:Name="MinimizeButton" Content="—" Click="MinimizeButton_Click"
-                    Style="{StaticResource IconButton}" ToolTip="Minimize to tray"
-                    AutomationProperties.Name="Minimize to tray" VerticalAlignment="Top" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button x:Name="MinimizeButton" Content="—" Click="MinimizeButton_Click"
+                        Style="{StaticResource IconButton}" ToolTip="Minimize to tray"
+                        AutomationProperties.Name="Minimize to tray" />
+                <Button x:Name="OverlayReturnButton" Content="×" Click="OverlayReturnButton_Click"
+                        Style="{StaticResource IconButton}" ToolTip="Return to window mode"
+                        AutomationProperties.Name="Return to window mode" Margin="6,0,0,0" Visibility="Collapsed" />
+            </StackPanel>
         </Grid>
 
         <Border Grid.Row="1" Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="12" Margin="0,14,0,0">
@@ -68,7 +78,8 @@
                              Content="OVERLAY" Style="{StaticResource TabToggle}" Checked="Tab_Checked" />
             </Grid>
 
-            <StackPanel x:Name="MovementPanel" Grid.Row="1" Margin="0,14,0,0">
+            <ScrollViewer x:Name="MovementPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,14,0,0">
                 <TextBlock Text="Interval between moves (seconds)" Margin="0,0,0,5" />
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -83,9 +94,11 @@
                 <CheckBox x:Name="PauseOnManualMovement" Content="Pause the current move when I move the mouse" IsChecked="True" />
                 <CheckBox x:Name="KeepDisplayAwake" Content="Keep the display awake as well as the system" IsChecked="True" />
                 <CheckBox x:Name="MinimizeToTray" Content="Minimize to the system tray instead of the taskbar" IsChecked="True" />
-            </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
 
-            <StackPanel x:Name="TyperPanel" Grid.Row="1" Margin="0,14,0,0" Visibility="Collapsed">
+            <ScrollViewer x:Name="TyperPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                <StackPanel Margin="0,14,0,0">
                 <CheckBox x:Name="AutoTypeEnabled" Content="Enable background auto typer" />
                 <TextBlock Text="Text to type" Margin="0,8,0,5" />
                 <TextBox x:Name="AutoTypeText" Height="82" AcceptsReturn="True" TextWrapping="Wrap"
@@ -97,15 +110,36 @@
                 </Grid>
                 <Slider x:Name="TypingSpeed" Minimum="20" Maximum="300" Value="80"
                         TickFrequency="10" IsSnapToTickEnabled="True" Margin="0,2,0,0" />
+                <Grid Margin="0,8,0,0">
+                    <TextBlock Text="Key dwell time" />
+                    <TextBlock Text="{Binding Value, ElementName=TypingDwell, StringFormat={}{0} ms}"
+                               HorizontalAlignment="Right" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
+                </Grid>
+                <Slider x:Name="TypingDwell" Minimum="10" Maximum="150" Value="40"
+                        TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,2,0,0" />
+                <CheckBox x:Name="TypingBurstMode" Content="Use bursts and rest periods" IsChecked="True" />
+                <Grid Margin="0,8,0,0">
+                    <TextBlock Text="Corrected typos" />
+                    <TextBlock Text="{Binding Value, ElementName=TypingCorrection, StringFormat={}{0}%}"
+                               HorizontalAlignment="Right" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
+                </Grid>
+                <Slider x:Name="TypingCorrection" Minimum="0" Maximum="10" Value="2"
+                        TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,0" />
                 <CheckBox x:Name="RepeatAutoTypeText" Content="Repeat the text until stopped" IsChecked="True" />
                 <TextBlock Text="After Start, switch to the target app. Typing pauses whenever PhantomMotion is focused. Press Ctrl+Alt+Shift+F9 to stop from anywhere."
                            Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
-            </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
 
-            <StackPanel x:Name="OverlayPanel" Grid.Row="1" Margin="0,14,0,0" Visibility="Collapsed">
+            <ScrollViewer x:Name="OverlayPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                <StackPanel Margin="0,14,0,0">
                 <CheckBox x:Name="OverlayEnabled" Content="Show capture-excluded overlay" Click="OverlayEnabled_Click" />
                 <TextBlock x:Name="OverlayStatusText" Text="Overlay hidden. Windows 10 2004+ can exclude it from screen captures."
                            Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+                <CheckBox x:Name="FullOverlayModeEnabled" Content="Use entire tool as a floating overlay"
+                          Checked="FullOverlayMode_Checked" Unchecked="FullOverlayMode_Unchecked" Margin="0,14,0,0" />
+                <TextBlock x:Name="FullOverlayStatusText" Text="Full-window overlay is off."
+                           Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
                 <Border Background="{StaticResource PanelBrush}" CornerRadius="8" Padding="12" Margin="0,16,0,0">
                     <StackPanel>
                         <TextBlock Text="UPDATES" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" />
@@ -118,10 +152,11 @@
                                    Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
                     </StackPanel>
                 </Border>
-            </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
 
-        <TextBlock Grid.Row="3" Text="v1.3.0  •  Windows 10/11 x64  •  Stop hotkey: Ctrl+Alt+Shift+F9"
+        <TextBlock Grid.Row="3" Text="v1.4.0  •  Windows 10/11 x64  •  Stop hotkey: Ctrl+Alt+Shift+F9"
                    Foreground="{StaticResource MutedBrush}" FontSize="11" HorizontalAlignment="Center" />
     </Grid>
 </Window>

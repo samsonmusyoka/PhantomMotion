@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory = $true)][string]$Executable,
     [string]$ScreenshotPath = (Join-Path $env:TEMP "PhantomMotion-ui.png"),
     [switch]$SelectTyper,
-    [switch]$SelectOverlay
+    [switch]$SelectOverlay,
+    [switch]$FullOverlay
 )
 
 $ErrorActionPreference = "Stop"
@@ -47,6 +48,15 @@ try {
         $pattern = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
         ([System.Windows.Automation.SelectionItemPattern]$pattern).Select()
         Start-Sleep -Milliseconds 300
+        if ($FullOverlay) {
+            $condition = New-Object System.Windows.Automation.PropertyCondition (
+                [System.Windows.Automation.AutomationElement]::NameProperty, "Use entire tool as a floating overlay")
+            $toggle = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($null -eq $toggle) { throw "Could not find the full-overlay toggle." }
+            $togglePattern = $toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+            ([System.Windows.Automation.TogglePattern]$togglePattern).Toggle()
+            Start-Sleep -Milliseconds 500
+        }
     }
     $rect = New-Object PhantomWindow+RECT
     if (-not [PhantomWindow]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) {

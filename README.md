@@ -3,13 +3,13 @@
 **Human-like mouse jiggler and Windows keep-awake utility**
 Created and developed by **Samson Musyoka (SKMusyoka)**.
 
-PhantomMotion moves the pointer along smooth quadratic Bézier paths, types text into the foreground application with randomized, human-like timing, and can show a capture-excluded privacy overlay. It uses native Windows APIs to keep the system awake, reset the idle timer, send Unicode keyboard input, and verify updates from GitHub. Version 1.3 adds the overlay, automatic update checks, and an explicit minimize control; the original PowerShell mouse-jiggler script remains available.
+PhantomMotion moves the pointer along smooth quadratic Bézier paths, types text into the foreground application with randomized, human-like timing, and can turn the entire tool into a capture-excluded floating overlay. It uses native Windows APIs to keep the system awake, reset the idle timer, send Unicode keyboard input, and verify updates from GitHub. Version 1.4 adds full-window overlay mode and expanded typing controls; the original PowerShell mouse-jiggler script remains available.
 
 ## Download
 
 Get the latest Windows x64 executable from [GitHub Releases](https://github.com/samsonmusyoka/PhantomMotion/releases/latest).
 
-1. Download and extract `PhantomMotion-1.3.0-win-x64.zip`.
+1. Download and extract `PhantomMotion-1.4.0-win-x64.zip`.
 2. Run `PhantomMotion.exe`.
 3. Configure movement and/or the Auto Typer, then click **Start automation**.
 4. Click **Stop automation** when finished, or press **Ctrl+Alt+Shift+F9** from anywhere.
@@ -33,6 +33,8 @@ Get the latest Windows x64 executable from [GitHub Releases](https://github.com/
 - Optional repeated typing and a global stop hotkey
 - Explicit minimize button and tray-menu minimize action
 - Toggleable always-on-top, click-through privacy overlay
+- Full-window floating overlay mode with drag, resize, and pre-show capture exclusion
+- Opaque overlay styling with taskbar and Alt+Tab hiding
 - Windows `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` support on Windows 10 2004+
 - Automatic GitHub release checks with SHA-256-verified self-update
 
@@ -41,6 +43,12 @@ Get the latest Windows x64 executable from [GitHub Releases](https://github.com/
 Open the **OVERLAY** tab and enable **Show capture-excluded overlay**. A compact status panel appears in the top-right corner and remains above full-screen applications. It is click-through, takes no keyboard focus, is hidden from the taskbar and Alt+Tab, and is excluded from supported screen-capture APIs on Windows 10 version 2004 and later.
 
 The overlay shows automation state, move count, typed-character count, and elapsed time. Toggle it from the OVERLAY tab or the system-tray menu. If Windows does not support capture exclusion, PhantomMotion reports that the overlay is visible but not capture-excluded.
+
+## Full-window overlay mode
+
+Enable **Use entire tool as a floating overlay** in the OVERLAY tab to turn the complete PhantomMotion window into a borderless, resizable, always-on-top workspace. Drag the header to move it, resize from the edges, and use the **×** button to return to normal window mode.
+
+The window is hidden while capture exclusion and safe extended styles are applied, then shown. Full-overlay mode uses an opaque background rather than a transparent/layered window, is hidden from the taskbar and Alt+Tab, and remains fully interactive. Capture exclusion is OS-dependent and does not hide the PhantomMotion process or bypass application policies.
 
 ## Automatic updates
 
@@ -53,10 +61,10 @@ Use **Check for updates** in the OVERLAY tab for a manual check. No PowerShell o
 1. Open the **AUTO TYPER** tab.
 2. Enable **Enable background auto typer**.
 3. Enter or paste the text to type. Line breaks and tabs are supported.
-4. Adjust **Typing speed** from 20 to 300 words per minute.
+4. Adjust **Typing speed** from 20 to 300 words per minute, **Key dwell time** from 10–150 ms, burst/rest behavior, and the corrected-typo rate from 0–10%.
 5. Click **Start automation**, then switch to the target application within the three-second countdown.
 
-PhantomMotion sends one Unicode keyboard event per character with randomized delay, extra pauses after punctuation, and longer pauses at spaces. It types only while another application is in the foreground and automatically waits when you return to PhantomMotion. Enable **Repeat the text until stopped** to loop the text.
+PhantomMotion sends Unicode key-down/key-up events with adjustable dwell time, randomized inter-key gaps, extra pauses after punctuation and capitals, optional bursts followed by rest periods, and optional corrected typos. It types only while another application is in the foreground and automatically waits when you return to PhantomMotion. Enable **Repeat the text until stopped** to loop the text.
 
 Press **Ctrl+Alt+Shift+F9** to stop automation from any application. Applications running with higher privileges than PhantomMotion may reject injected input for security reasons.
 
@@ -100,10 +108,13 @@ Overlay, update, minimize, and hotkey checks are also available:
 
 ```powershell
 .\publish\PhantomMotion.exe --overlay-test
+.\publish\PhantomMotion.exe --full-overlay-test
+.\publish\PhantomMotion.exe --full-overlay-render-test
 .\publish\PhantomMotion.exe --update-test
 .\publish\PhantomMotion.exe --check-update
 powershell -ExecutionPolicy Bypass -File .\tools\smoke-minimize.ps1 -Executable .\publish\PhantomMotion.exe
 powershell -ExecutionPolicy Bypass -File .\tools\smoke-hotkey.ps1 -Executable .\publish\PhantomMotion.exe
+powershell -ExecutionPolicy Bypass -File .\tools\smoke-full-overlay.ps1 -Executable .\publish\PhantomMotion.exe
 powershell -ExecutionPolicy Bypass -File .\tools\smoke-updater.ps1 -Executable .\publish\PhantomMotion.exe
 ```
 
@@ -126,6 +137,7 @@ Press `Ctrl+C` to stop the script. It runs with the original ~15-second cadence.
 | `SetThreadExecutionState` | Request system and optional display keep-awake |
 | `SendInput` | Send Unicode key-down/key-up events to the foreground app |
 | `SetWindowDisplayAffinity` | Exclude the privacy overlay from supported screen captures |
+| `WindowStyle=None` + opaque background | Provide a full-window floating overlay without layered transparency |
 | `WS_EX_TOPMOST` / `WS_EX_TRANSPARENT` / `WS_EX_NOACTIVATE` | Keep the overlay above apps without taking focus or clicks |
 | GitHub Releases API + SHA-256 | Detect, download, verify, and install updates |
 | Quadratic Bézier + smoothstep | Generate natural acceleration, travel, and deceleration |

@@ -125,7 +125,8 @@ public sealed class JigglerEngine : IDisposable
             {
                 Volatile.Write(ref lastMessage, "Auto typer waiting for another app…");
                 bool completed = await AutoTyper.TypeOnceAsync(settings.AutoTypeText,
-                    settings.TypingWordsPerMinute, token, _ => Interlocked.Increment(ref typedCharacters));
+                    settings.TypingWordsPerMinute, token, _ => Interlocked.Increment(ref typedCharacters),
+                    settings.TypingDwellMilliseconds, settings.TypingBurstMode, settings.TypingCorrectionPercent);
                 if (!completed)
                     break;
                 Volatile.Write(ref lastMessage, $"Auto typer typed {TypedCharacters} characters");

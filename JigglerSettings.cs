@@ -42,6 +42,30 @@ public sealed class JigglerSettings
     [JsonPropertyName("autoUpdateEnabled")]
     public bool AutoUpdateEnabled { get; set; } = true;
 
+    [JsonPropertyName("fullOverlayMode")]
+    public bool FullOverlayMode { get; set; }
+
+    [JsonPropertyName("fullOverlayLeft")]
+    public double FullOverlayLeft { get; set; } = 100;
+
+    [JsonPropertyName("fullOverlayTop")]
+    public double FullOverlayTop { get; set; } = 60;
+
+    [JsonPropertyName("fullOverlayWidth")]
+    public double FullOverlayWidth { get; set; } = 560;
+
+    [JsonPropertyName("fullOverlayHeight")]
+    public double FullOverlayHeight { get; set; } = 650;
+
+    [JsonPropertyName("typingDwellMilliseconds")]
+    public int TypingDwellMilliseconds { get; set; } = 40;
+
+    [JsonPropertyName("typingBurstMode")]
+    public bool TypingBurstMode { get; set; } = true;
+
+    [JsonPropertyName("typingCorrectionPercent")]
+    public int TypingCorrectionPercent { get; set; } = 2;
+
     public static JigglerSettings Load()
     {
         try
@@ -54,6 +78,10 @@ public sealed class JigglerSettings
             settings.MinimumIntervalSeconds = Math.Clamp(settings.MinimumIntervalSeconds, 1, 3600);
             settings.MaximumIntervalSeconds = Math.Clamp(settings.MaximumIntervalSeconds, settings.MinimumIntervalSeconds, 3600);
             settings.TypingWordsPerMinute = Math.Clamp(settings.TypingWordsPerMinute, 20, 300);
+            settings.TypingDwellMilliseconds = Math.Clamp(settings.TypingDwellMilliseconds, 10, 150);
+            settings.TypingCorrectionPercent = Math.Clamp(settings.TypingCorrectionPercent, 0, 10);
+            settings.FullOverlayWidth = Math.Clamp(settings.FullOverlayWidth, 420, 1200);
+            settings.FullOverlayHeight = Math.Clamp(settings.FullOverlayHeight, 520, 1200);
             settings.AutoTypeText ??= "";
             if (settings.AutoTypeText.Length > 10000)
                 settings.AutoTypeText = settings.AutoTypeText[..10000];

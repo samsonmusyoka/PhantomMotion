@@ -30,7 +30,18 @@ try {
     Write-Output "PASS: updater replaced the target executable and restarted it."
 }
 finally {
-    if ($started -and -not $started.HasExited) { Stop-Process -Id $started.Id -Force }
+    if ($started -and -not $started.HasExited) {
+        Stop-Process -Id $started.Id -Force
+        $started.WaitForExit(5000) | Out-Null
+    }
     Get-Process -Name "PhantomMotionUpdaterTest" -ErrorAction SilentlyContinue | Stop-Process -Force
-    Remove-Item -LiteralPath $testDirectory -Recurse -Force
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
+        try {
+            Remove-Item -LiteralPath $testDirectory -Recurse -Force -ErrorAction Stop
+            break
+        }
+        catch {
+            Start-Sleep -Milliseconds 250
+        }
+    }
 }
