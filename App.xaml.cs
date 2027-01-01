@@ -145,13 +145,30 @@ public partial class App : Application
             string[] results =
             [
                 SecretStore.SmokeTest(),
-                ScreenshotService.SmokeTest(),
+                await ScreenshotService.SmokeTest(),
                 GeminiService.SmokeTest()
             ];
             string result = results.All(value => value.StartsWith("PASS"))
                 ? "PASS: assistant key protection, visible screenshot capture, and Gemini formatting are valid."
                 : string.Join(Environment.NewLine, results);
             File.WriteAllText(Path.Combine(Path.GetTempPath(), "PhantomMotion-assistant-test.txt"), result);
+            Shutdown(result.StartsWith("PASS") ? 0 : 1);
+            return;
+        }
+        if (e.Args.Contains("--productivity-test", StringComparer.OrdinalIgnoreCase))
+        {
+            string[] results =
+            [
+                ChatStore.SmokeTest(),
+                await AttachmentService.SmokeTest(),
+                CodeExtractor.SmokeTest(),
+                await ScreenshotService.RegionSmokeTest(),
+                LogService.SmokeTest()
+            ];
+            string result = results.All(value => value.StartsWith("PASS"))
+                ? "PASS: chats, attachments, code extraction, region capture, and local logs are valid."
+                : string.Join(Environment.NewLine, results);
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), "PhantomMotion-productivity-test.txt"), result);
             Shutdown(result.StartsWith("PASS") ? 0 : 1);
             return;
         }

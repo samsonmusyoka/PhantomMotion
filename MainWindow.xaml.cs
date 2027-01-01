@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Collections.ObjectModel;
 using System.Drawing;
 using System.IO;
 using System.Windows;
@@ -14,6 +15,9 @@ using Color = System.Windows.Media.Color;
 using Brush = System.Windows.Media.Brush;
 using Button = System.Windows.Controls.Button;
 using Clipboard = System.Windows.Clipboard;
+using DragEventArgs = System.Windows.DragEventArgs;
+using DataFormats = System.Windows.DataFormats;
+using DragDropEffects = System.Windows.DragDropEffects;
 
 namespace PhantomMotion;
 
@@ -26,6 +30,10 @@ public partial class MainWindow : Window
     private JigglerEngine engine = null!;
     private OverlayWindow? overlayWindow;
     private ScreenshotResult? lastScreenshot;
+    private readonly ChatStore chatStore = new();
+    private ChatSession activeChat = null!;
+    private readonly ObservableCollection<AttachmentItem> attachments = [];
+    private readonly ObservableCollection<CodeBlock> codeBlocks = [];
     private bool assistantBusy;
     private CancellationTokenSource? geminiCancellation;
     private bool isFullOverlayMode;
@@ -43,6 +51,7 @@ public partial class MainWindow : Window
     private IntPtr windowHandle;
     private const int StopHotkeyId = 0x5132;
     private const uint HotkeyModifiers = 0x0002 | 0x0001 | 0x0004 | 0x4000;
+    private string? activeStopHotkey;
 
     public bool FullOverlayCaptureExclusionActive { get; private set; }
     public bool FullOverlayToolWindowActive { get; private set; }
@@ -68,6 +77,14 @@ public partial class MainWindow : Window
         GeminiKeyStatusText.Text = SecretStore.HasKey
             ? "API key saved securely for this Windows user."
             : "No API key saved.";
+        chatStore.Load();
+        activeChat = chatStore.Sessions.Count > 0
+            ? chatStore.ActiveSession ?? chatStore.NewChat()
+            : chatStore.NewChat();
+        AttachmentList.ItemsSource = attachments;
+        CodeBlockList.ItemsSource = codeBlocks;
+        LoadActiveChat();
+        LogService.Info("PhantomMotion started.");
         isFullOverlayMode = startInFullOverlay || (!ignoreSavedOverlay && settings.FullOverlayMode);
         FullOverlayModeEnabled.IsChecked = isFullOverlayMode;
         if (isFullOverlayMode)
@@ -330,11 +347,6 @@ public partial class MainWindow : Window
     {
         if (assistantBusy)
             return;
-        if (lastScreenshot is null)
-        {
-            GeminiStatusText.Text = "Capture a screenshot first.";
-            return;
-        }
         string? key = SecretStore.Load();
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -346,7 +358,19 @@ public partial class MainWindow : Window
             model = GeminiService.DefaultModel;
         string prompt = GeminiPrompt.Text.Trim();
         if (string.IsNullOrWhiteSpace(prompt))
-            prompt = "Read the screenshot and answer the question concisely.";
+            prompt = lastScreenshot is null
+                ? "Answer the following question concisely."
+                : "Read the screenshot and answer the question concisely.";
+        var images = new List<byte[]>();
+        if (lastScreenshot is not null)
+            images.Add(lastScreenshot.PngBytes);
+        images.AddRange(attachments.Where(item => item.ImagePng is not null).Select(item => item.ImagePng!));
+        if (images.Count > 8)
+        {
+            GeminiStatusText.Text = "A maximum of 8 images can be sent per request.";
+            return;
+        }
+        string requestPrompt = AttachmentService.BuildPrompt(prompt, attachments);
         settings.GeminiModel = model;
         settings.GeminiPrompt = prompt;
         settings.Save();
@@ -356,14 +380,18 @@ public partial class MainWindow : Window
         AskGeminiButton.IsEnabled = false;
         SaveGeminiKeyButton.IsEnabled = false;
         ClearGeminiKeyButton.IsEnabled = false;
-        GeminiStatusText.Text = "Sending the visible screenshot to Gemini…";
+        GeminiStatusText.Text = images.Count > 0 ? "Sending the visible screenshot and context to Gemini…" : "Sending your question to Gemini…";
         geminiCancellation?.Dispose();
         geminiCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(65));
         try
         {
-            string answer = await GeminiService.AskImageAsync(key, model, prompt,
-                lastScreenshot.PngBytes, geminiCancellation.Token);
+            string answer = await GeminiService.AskAsync(key, model, requestPrompt, images, geminiCancellation.Token);
             GeminiAnswer.Text = answer;
+            chatStore.Append(activeChat, "user", requestPrompt);
+            chatStore.Append(activeChat, "assistant", answer);
+            UpdateCodeBlocks(answer);
+            UpdateChatNavigation();
+            LogService.Info("Gemini request completed and saved to the active chat.");
             GeminiStatusText.Text = "Answer received. You can copy it or load it into Auto Typer.";
             AnswerActionStatusText.Text = "Answer ready. Nothing is typed until you choose Use in Auto Typer and Start automation.";
         }
@@ -374,6 +402,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             GeminiStatusText.Text = $"Gemini request failed: {ex.Message}";
+            LogService.Warn("Gemini request failed.");
         }
         finally
         {
@@ -407,9 +436,14 @@ public partial class MainWindow : Window
 
     internal void LoadAnswerIntoAutoTyper()
     {
-        if (string.IsNullOrWhiteSpace(GeminiAnswer.Text))
+        LoadTextIntoAutoTyper(GeminiAnswer.Text, "Answer");
+    }
+
+    private void LoadTextIntoAutoTyper(string text, string label)
+    {
+        if (string.IsNullOrWhiteSpace(text))
         {
-            AnswerActionStatusText.Text = "There is no answer to load yet.";
+            AnswerActionStatusText.Text = $"There is no {label.ToLowerInvariant()} to load yet.";
             return;
         }
         if (engine.IsRunning)
@@ -417,15 +451,179 @@ public partial class MainWindow : Window
             AnswerActionStatusText.Text = "Stop the current automation before loading an answer.";
             return;
         }
-        AutoTypeText.Text = GeminiAnswer.Text;
+        AutoTypeText.Text = text;
         AutoTypeEnabled.IsChecked = true;
         RepeatAutoTypeText.IsChecked = false;
-        settings.AutoTypeText = GeminiAnswer.Text;
+        settings.AutoTypeText = text;
         settings.AutoTypeEnabled = true;
         settings.RepeatAutoTypeText = false;
         settings.Save();
         TyperTab.IsChecked = true;
-        AnswerActionStatusText.Text = "Answer loaded into Auto Typer. Click Start automation when ready; a 3-second countdown runs first.";
+        AnswerActionStatusText.Text = $"{label} loaded into Auto Typer. Click Start automation when ready; a 3-second countdown runs first.";
+    }
+
+    private void LoadActiveChat()
+    {
+        if (activeChat is null)
+            return;
+        GeminiAnswer.Text = activeChat.Messages.LastOrDefault(message => message.Role == "assistant")?.Text ?? "";
+        UpdateCodeBlocks(GeminiAnswer.Text);
+        UpdateChatNavigation();
+    }
+
+    private void UpdateChatNavigation()
+    {
+        if (activeChat is null)
+            return;
+        int index = chatStore.Sessions.FindIndex(session => session.Id == activeChat.Id);
+        ChatTitleText.Text = activeChat.Title;
+        ChatCountText.Text = $"{Math.Max(0, index) + 1} / {chatStore.Sessions.Count}";
+    }
+
+    private void NewChatButton_Click(object sender, RoutedEventArgs e)
+    {
+        activeChat = chatStore.NewChat();
+        attachments.Clear();
+        lastScreenshot = null;
+        ScreenshotPreviewBorder.Visibility = Visibility.Collapsed;
+        CaptureStatusText.Text = "No screenshot captured.";
+        LoadActiveChat();
+        LogService.Info("Created a new chat.");
+    }
+
+    private void PreviousChatButton_Click(object sender, RoutedEventArgs e) => MoveChat(-1);
+
+    private void NextChatButton_Click(object sender, RoutedEventArgs e) => MoveChat(1);
+
+    private void MoveChat(int direction)
+    {
+        int index = chatStore.Sessions.FindIndex(session => session.Id == activeChat.Id);
+        int next = Math.Clamp(index + direction, 0, chatStore.Sessions.Count - 1);
+        if (next < 0 || next >= chatStore.Sessions.Count)
+            return;
+        activeChat = chatStore.Sessions[next];
+        chatStore.SetActive(activeChat.Id);
+        LoadActiveChat();
+    }
+
+    private void DeleteChatButton_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show("Delete this saved chat from this device?", "Delete chat",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+            return;
+        chatStore.Delete(activeChat.Id);
+        activeChat = chatStore.Sessions.Count > 0
+            ? chatStore.ActiveSession ?? chatStore.NewChat()
+            : chatStore.NewChat();
+        LoadActiveChat();
+        LogService.Info("Deleted a chat.");
+    }
+
+    private async void SnipRegionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (assistantBusy)
+            return;
+        assistantBusy = true;
+        try
+        {
+            var snip = new RegionCaptureWindow { Owner = this };
+            if (snip.ShowDialog() == true && snip.SelectedBounds is not null)
+            {
+                ScreenshotResult result = await ScreenshotService.CaptureRegionAsync(snip.SelectedBounds.Value, CancellationToken.None);
+                lastScreenshot = result;
+                ShowScreenshotPreview(result);
+                CaptureStatusText.Text = $"Snip captured {result.Width}×{result.Height}. Saved locally: {result.FilePath}";
+                GeminiStatusText.Text = "Region captured. Add a prompt and choose Ask Gemini.";
+                LogService.Info("Captured a screen region.");
+            }
+        }
+        catch (Exception ex)
+        {
+            CaptureStatusText.Text = $"Region capture failed: {ex.Message}";
+        }
+        finally
+        {
+            assistantBusy = false;
+        }
+    }
+
+    private void AttachmentDropZone_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void AttachmentDropZone_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths)
+            return;
+        try
+        {
+            var loaded = await AttachmentService.LoadAsync(paths, CancellationToken.None);
+            foreach (var item in loaded)
+                attachments.Add(item);
+            GeminiStatusText.Text = loaded.Count > 0
+                ? $"{loaded.Count} attachment(s) ready. They will be included with your next question."
+                : "No supported files were found. Use images, text, or code files.";
+            LogService.Info($"Loaded {loaded.Count} attachment(s).");
+        }
+        catch (Exception ex)
+        {
+            GeminiStatusText.Text = $"Could not load attachments: {ex.Message}";
+        }
+    }
+
+    private void RemoveAttachmentButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: AttachmentItem item })
+            attachments.Remove(item);
+    }
+
+    private void CodeBlockList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        CodeBlockText.Text = (CodeBlockList.SelectedItem as CodeBlock)?.Code ?? "";
+    }
+
+    private void UpdateCodeBlocks(string answer)
+    {
+        codeBlocks.Clear();
+        foreach (var block in CodeExtractor.Extract(answer))
+            codeBlocks.Add(block);
+        CodeBlockList.SelectedIndex = codeBlocks.Count > 0 ? 0 : -1;
+    }
+
+    private void CopyCodeButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(CodeBlockText.Text))
+        {
+            AnswerActionStatusText.Text = "There is no code block to copy yet.";
+            return;
+        }
+        Clipboard.SetText(CodeBlockText.Text);
+        AnswerActionStatusText.Text = "Code copied to the clipboard.";
+    }
+
+    private void TypeCodeButton_Click(object sender, RoutedEventArgs e) =>
+        LoadTextIntoAutoTyper(CodeBlockText.Text, "Code");
+
+    private void AboutButton_Click(object sender, RoutedEventArgs e)
+    {
+        var about = new AboutWindow { Owner = this };
+        about.ShowDialog();
+    }
+
+    private void ShowScreenshotPreview(ScreenshotResult result)
+    {
+        using var stream = new MemoryStream(result.PngBytes);
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.StreamSource = stream;
+        image.EndInit();
+        image.Freeze();
+        ScreenshotPreviewImage.Source = image;
+        ScreenshotPreviewBorder.Visibility = Visibility.Visible;
     }
 
     private void RestoreWindow()
@@ -821,8 +1019,21 @@ public partial class MainWindow : Window
         windowHandle = new WindowInteropHelper(this).Handle;
         windowSource = HwndSource.FromHwnd(windowHandle);
         windowSource?.AddHook(WndProc);
-        if (!NativeMethods.RegisterHotKey(windowHandle, StopHotkeyId, HotkeyModifiers, 0x78))
-            DetailText.Text = "Could not register the global stop hotkey; use the Stop button instead.";
+        var candidates = new (uint Key, string Name)[]
+        {
+            (0x78, "F9"), (0x79, "F10"), (0x7A, "F11"), (0x7B, "F12"), (0x2C, "Pause")
+        };
+        foreach (var candidate in candidates)
+        {
+            if (NativeMethods.RegisterHotKey(windowHandle, StopHotkeyId, HotkeyModifiers, candidate.Key))
+            {
+                activeStopHotkey = candidate.Name;
+                FooterText.Text = $"v{UpdateService.Version}  •  Windows 10/11 x64  •  Stop hotkey: Ctrl+Alt+Shift+{activeStopHotkey}";
+                return;
+            }
+        }
+        FooterText.Text = $"v{UpdateService.Version}  •  Windows 10/11 x64  •  Stop hotkey unavailable; use Stop button";
+        DetailText.Text = "Could not register a global stop hotkey; use the Stop button instead.";
     }
 
     private IntPtr WndProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -852,8 +1063,9 @@ public partial class MainWindow : Window
 
     private void ReleaseStopHotkey()
     {
-        if (windowHandle != IntPtr.Zero)
+        if (windowHandle != IntPtr.Zero && activeStopHotkey is not null)
             NativeMethods.UnregisterHotKey(windowHandle, StopHotkeyId);
+        activeStopHotkey = null;
         windowSource?.RemoveHook(WndProc);
     }
 

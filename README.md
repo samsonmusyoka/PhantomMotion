@@ -3,16 +3,16 @@
 **Human-like mouse jiggler and Windows keep-awake utility**
 Created and developed by **Samson Musyoka (SKMusyoka)**.
 
-PhantomMotion moves the pointer along smooth quadratic Bézier paths, types text into the foreground application with randomized, human-like timing, and can turn the entire tool into a capture-excluded floating overlay. It uses native Windows APIs to keep the system awake, reset the idle timer, send Unicode keyboard input, and verify updates from GitHub. Version 1.6 adds a compact overlay-first Assistant, one-step capture-and-ask, and Gemini 3.5 Flash-Lite support; the original PowerShell mouse-jiggler script remains available.
+PhantomMotion moves the pointer along smooth quadratic Bézier paths, types text into the foreground application with randomized, human-like timing, and can turn the entire tool into a capture-excluded floating overlay. It uses native Windows APIs to keep the system awake, reset the idle timer, send Unicode keyboard input, and verify updates from GitHub. Version 1.7 adds saved chats, drag-and-drop context, region snip, a code sidebar, and local logs; the original PowerShell mouse-jiggler script remains available.
 
 ## Download
 
 Get the latest Windows x64 executable from [GitHub Releases](https://github.com/samsonmusyoka/PhantomMotion/releases/latest).
 
-1. Download and extract `PhantomMotion-1.6.0-win-x64.zip`.
+1. Download and extract `PhantomMotion-1.7.0-win-x64.zip`.
 2. Run `PhantomMotion.exe`.
 3. Configure movement and/or the Auto Typer, then click **Start automation**.
-4. Click **Stop automation** when finished, or press **Ctrl+Alt+Shift+F9** from anywhere.
+4. Click **Stop automation** when finished, or press the stop hotkey shown in the footer.
 
 **No PowerShell, .NET installation, or administrator rights are required.** The executable is self-contained and supports Windows 10/11 x64. Windows may show SmartScreen warnings for a new unsigned application.
 
@@ -43,6 +43,12 @@ Get the latest Windows x64 executable from [GitHub Releases](https://github.com/
 - Compact Assistant layout with one-step **Capture & ask**
 - Gemini 3.5 Flash-Lite default model and actionable API errors
 - Header quick-toggle for full-window overlay mode
+- Saved multi-chat sessions with new, previous, next, and delete controls
+- Drag-and-drop image, text, and code attachments
+- Visible region-snip capture
+- Multi-image and text-only Gemini requests
+- Code sidebar with copy and Auto Typer handoff
+- About window with local operational logs
 
 ## Privacy overlay
 
@@ -64,6 +70,16 @@ Save a Gemini API key to protect it with Windows DPAPI for the current user. The
 
 Answers appear in a read-only, copyable panel. **Copy answer** places the text on the clipboard. **Use in Auto Typer** loads the answer into the existing typer, disables repeat, and selects the AUTO TYPER tab. Nothing is typed until you click **Start automation**, which runs the existing three-second countdown.
 
+### Saved chats and context
+
+Use **+**, **&lt;**, **&gt;**, and **Delete** to manage saved chats. Chats are stored locally in `%LOCALAPPDATA%\PhantomMotion\chats.json`; prompts, answers, and API keys are not written to the operational log.
+
+Drag images or text/code files onto the attachment area to include them with your next question. Gemini requests can combine the current screenshot with up to eight images and extracted text/code context. **Snip region** opens a visible selection overlay for capturing a specific part of the screen.
+
+### Code sidebar and logs
+
+Fenced code blocks in an answer are extracted into the **Code sidebar**. Copy a block or send it directly to Auto Typer. The header **i** button opens About and local logs; logs contain operational events only and can be refreshed or cleared.
+
 The assistant does not hide capture from screen sharing, bypass monitoring, or emulate hardware input. Live Gemini calls require your own API key and network access. Gemini errors now explain invalid keys, missing models, permission/quota problems, rate limits, and service outages.
 
 ## Automatic updates
@@ -82,7 +98,7 @@ Use **Check for updates** in the OVERLAY tab for a manual check. No PowerShell o
 
 PhantomMotion sends Unicode key-down/key-up events with adjustable dwell time, randomized inter-key gaps, extra pauses after punctuation and capitals, optional bursts followed by rest periods, and optional corrected typos. It types only while another application is in the foreground and automatically waits when you return to PhantomMotion. Enable **Repeat the text until stopped** to loop the text.
 
-Press **Ctrl+Alt+Shift+F9** to stop automation from any application. Applications running with higher privileges than PhantomMotion may reject injected input for security reasons.
+Press the stop hotkey shown in the footer to stop automation from any application. PhantomMotion prefers **Ctrl+Alt+Shift+F9** and automatically falls back to F10, F11, F12, or Pause if another application owns that shortcut. Applications running with higher privileges than PhantomMotion may reject injected input for security reasons.
 
 ## Usage notes
 
@@ -129,12 +145,14 @@ Overlay, update, minimize, and hotkey checks are also available:
 .\publish\PhantomMotion.exe --assistant-test
 .\publish\PhantomMotion.exe --assistant-render-test
 .\publish\PhantomMotion.exe --assistant-handoff-test
+.\publish\PhantomMotion.exe --productivity-test
 .\publish\PhantomMotion.exe --update-test
 .\publish\PhantomMotion.exe --check-update
 powershell -ExecutionPolicy Bypass -File .\tools\smoke-minimize.ps1 -Executable .\publish\PhantomMotion.exe
 powershell -ExecutionPolicy Bypass -File .\tools\smoke-hotkey.ps1 -Executable .\publish\PhantomMotion.exe
 powershell -ExecutionPolicy Bypass -File .\tools\smoke-full-overlay.ps1 -Executable .\publish\PhantomMotion.exe
 powershell -ExecutionPolicy Bypass -File .\tools\smoke-assistant.ps1 -Executable .\publish\PhantomMotion.exe
+powershell -ExecutionPolicy Bypass -File .\tools\smoke-productivity.ps1 -Executable .\publish\PhantomMotion.exe
 powershell -ExecutionPolicy Bypass -File .\tools\smoke-updater.ps1 -Executable .\publish\PhantomMotion.exe
 ```
 
@@ -163,6 +181,11 @@ Press `Ctrl+C` to stop the script. It runs with the original ~15-second cadence.
 | Windows DPAPI | Protect the saved Gemini API key for the current Windows user |
 | Gemini `generateContent` + inline PNG data | Send a visible screenshot and prompt to Gemini |
 | `Graphics.CopyFromScreen` | Capture the primary screen with a visible indicator and local preview |
+| ` chats.json` | Persist local multi-chat sessions on the user's drive |
+| Attachment loader | Convert dropped images to PNG and extract text/code context |
+| Code extractor | Move fenced code blocks into a copyable sidebar |
+| Region capture window | Select a visible screen region for capture |
+| Local logs | Record operational events without prompts, answers, or keys |
 | Quadratic Bézier + smoothstep | Generate natural acceleration, travel, and deceleration |
 | Target history | Enforce destination separation and avoid recent targets |
 

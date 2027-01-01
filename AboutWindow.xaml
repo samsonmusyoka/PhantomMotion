@@ -1,0 +1,35 @@
+<Window x:Class="PhantomMotion.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About PhantomMotion" Width="620" Height="480"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource BackgroundBrush}">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel>
+            <TextBlock Text="PhantomMotion" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock x:Name="VersionText" Margin="0,4,0,0" Foreground="{StaticResource MutedBrush}" />
+            <TextBlock Text="Local logs contain operational events only. Prompts, answers, and API keys are not logged."
+                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+            <TextBlock x:Name="DataPathText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+        </StackPanel>
+        <TextBlock Grid.Row="1" Text="LOCAL LOGS" FontSize="12" FontWeight="SemiBold"
+                   Foreground="{StaticResource MutedBrush}" Margin="0,16,0,6" />
+        <ListBox x:Name="LogList" Grid.Row="2" Background="#0E1622" Foreground="{StaticResource TextBrush}"
+                 BorderBrush="#334155" FontFamily="Consolas" FontSize="12" />
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Refresh" Click="RefreshLogsButton_Click" Background="#263449"
+                    Foreground="{StaticResource TextBrush}" BorderThickness="0" FontWeight="SemiBold"
+                    Padding="12,7" Margin="0,0,8,0" Cursor="Hand" />
+            <Button Content="Clear logs" Click="ClearLogsButton_Click" Background="#263449"
+                    Foreground="{StaticResource TextBrush}" BorderThickness="0" FontWeight="SemiBold"
+                    Padding="12,7" Margin="0,0,8,0" Cursor="Hand" />
+            <Button Content="Close" IsCancel="True" Background="{StaticResource AccentBrush}"
+                    Foreground="#071A15" BorderThickness="0" FontWeight="SemiBold" Padding="12,7" Cursor="Hand" />
+        </StackPanel>
+    </Grid>
+</Window>

@@ -13,15 +13,23 @@ public static class GeminiService
     public static async Task<string> AskImageAsync(string apiKey, string model, string prompt,
         byte[] pngBytes, CancellationToken token)
     {
+        return await AskAsync(apiKey, model, prompt, [pngBytes], token);
+    }
+
+    public static async Task<string> AskAsync(string apiKey, string model, string prompt,
+        IReadOnlyList<byte[]> pngImages, CancellationToken token)
+    {
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new InvalidOperationException("Save a Gemini API key first.");
         model = string.IsNullOrWhiteSpace(model) ? DefaultModel : model.Trim();
         if (!Regex.IsMatch(model, "^[A-Za-z0-9._-]+$"))
             throw new InvalidOperationException("The Gemini model name contains invalid characters.");
-        if (pngBytes is null || pngBytes.Length == 0)
-            throw new InvalidOperationException("Capture a screenshot first.");
+        if (pngImages is null || pngImages.Any(image => image is null || image.Length == 0))
+            throw new InvalidOperationException("One or more images are invalid.");
+        if (pngImages.Count > 8)
+            throw new InvalidOperationException("A maximum of 8 images can be sent per request.");
 
-        string json = BuildRequestJson(prompt, pngBytes);
+        string json = BuildRequestJson(prompt, pngImages);
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{Endpoint}/{model}:generateContent");
         request.Headers.Add("x-goog-api-key", apiKey.Trim());
@@ -35,17 +43,21 @@ public static class GeminiService
 
     public static string BuildRequestJson(string prompt, byte[] pngBytes)
     {
+        return BuildRequestJson(prompt, [pngBytes]);
+    }
+
+    public static string BuildRequestJson(string prompt, IReadOnlyList<byte[]> pngImages)
+    {
+        var parts = new List<object> { new { text = prompt } };
+        foreach (byte[] image in pngImages)
+            parts.Add(new { inline_data = new { mime_type = "image/png", data = Convert.ToBase64String(image) } });
         var payload = new
         {
             contents = new[]
             {
                 new
                 {
-                    parts = new object[]
-                    {
-                        new { text = prompt },
-                        new { inline_data = new { mime_type = "image/png", data = Convert.ToBase64String(pngBytes) } }
-                    }
+                    parts = parts.ToArray()
                 }
             }
         };
@@ -89,8 +101,14 @@ public static class GeminiService
             bool parsed = ParseResponse(response) == "Test answer";
             bool modelValid = DefaultModel == "gemini-3.5-flash-lite";
             bool errorMapped = CreateErrorMessage(HttpStatusCode.NotFound, "{}", "bad-model").Contains("bad-model");
-            return valid && parsed && modelValid && errorMapped
-                ? "PASS: Gemini image request, response parsing, default model, and error mapping are valid."
+            string multi = BuildRequestJson("Compare", [png, png]);
+            using var multiDocument = JsonDocument.Parse(multi);
+            bool multiValid = multiDocument.RootElement.GetProperty("contents")[0].GetProperty("parts").GetArrayLength() == 3;
+            string textOnly = BuildRequestJson("Hello", Array.Empty<byte[]>());
+            using var textDocument = JsonDocument.Parse(textOnly);
+            bool textValid = textDocument.RootElement.GetProperty("contents")[0].GetProperty("parts").GetArrayLength() == 1;
+            return valid && parsed && modelValid && errorMapped && multiValid && textValid
+                ? "PASS: Gemini text/multi-image request, response parsing, default model, and error mapping are valid."
                 : "FAIL: Gemini request or response format is incorrect.";
         }
         catch (Exception ex)
