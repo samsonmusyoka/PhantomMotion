@@ -31,13 +31,13 @@ try {
     $stop = Find-AutomationElement $root "Stop automation" ([System.Windows.Automation.ControlType]::Button)
     if ($null -eq $stop) { throw "Automation did not start." }
     $shell = New-Object -ComObject WScript.Shell
-    $shell.SendKeys("^%+{F8}")
+    $shell.SendKeys("^%+{F9}")
     Start-Sleep -Milliseconds 1200
 
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
     $startedAgain = Find-AutomationElement $root "Start automation" ([System.Windows.Automation.ControlType]::Button)
     if ($null -eq $startedAgain) { throw "The global stop hotkey did not stop automation." }
-    Write-Output "PASS: Ctrl+Alt+Shift+F8 stopped background automation."
+    Write-Output "PASS: Ctrl+Alt+Shift+F9 stopped background automation."
 }
 finally {
     if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }

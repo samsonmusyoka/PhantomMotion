@@ -16,6 +16,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Image Source="assets/phantom-brand.png" Width="58" Height="58" Margin="0,0,14,0" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -25,6 +26,9 @@
                 <TextBlock Text="Keep Windows awake and type naturally in the background."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,0,0" />
             </StackPanel>
+            <Button Grid.Column="2" x:Name="MinimizeButton" Content="—" Click="MinimizeButton_Click"
+                    Style="{StaticResource IconButton}" ToolTip="Minimize to tray"
+                    AutomationProperties.Name="Minimize to tray" VerticalAlignment="Top" />
         </Grid>
 
         <Border Grid.Row="1" Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="12" Margin="0,14,0,0">
@@ -53,11 +57,15 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="10" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <RadioButton x:Name="MovementTab" GroupName="SettingsTabs" IsChecked="True"
                              Content="MOVEMENT" Style="{StaticResource TabToggle}" Checked="Tab_Checked" />
                 <RadioButton x:Name="TyperTab" Grid.Column="2" GroupName="SettingsTabs"
                              Content="AUTO TYPER" Style="{StaticResource TabToggle}" Checked="Tab_Checked" />
+                <RadioButton x:Name="OverlayTab" Grid.Column="4" GroupName="SettingsTabs"
+                             Content="OVERLAY" Style="{StaticResource TabToggle}" Checked="Tab_Checked" />
             </Grid>
 
             <StackPanel x:Name="MovementPanel" Grid.Row="1" Margin="0,14,0,0">
@@ -90,12 +98,30 @@
                 <Slider x:Name="TypingSpeed" Minimum="20" Maximum="300" Value="80"
                         TickFrequency="10" IsSnapToTickEnabled="True" Margin="0,2,0,0" />
                 <CheckBox x:Name="RepeatAutoTypeText" Content="Repeat the text until stopped" IsChecked="True" />
-                <TextBlock Text="After Start, switch to the target app. Typing pauses whenever PhantomMotion is focused. Press Ctrl+Alt+Shift+F8 to stop from anywhere."
+                <TextBlock Text="After Start, switch to the target app. Typing pauses whenever PhantomMotion is focused. Press Ctrl+Alt+Shift+F9 to stop from anywhere."
                            Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
+            </StackPanel>
+
+            <StackPanel x:Name="OverlayPanel" Grid.Row="1" Margin="0,14,0,0" Visibility="Collapsed">
+                <CheckBox x:Name="OverlayEnabled" Content="Show capture-excluded overlay" Click="OverlayEnabled_Click" />
+                <TextBlock x:Name="OverlayStatusText" Text="Overlay hidden. Windows 10 2004+ can exclude it from screen captures."
+                           Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+                <Border Background="{StaticResource PanelBrush}" CornerRadius="8" Padding="12" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="UPDATES" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" />
+                        <CheckBox x:Name="AutoUpdateEnabled" Content="Check GitHub for updates automatically"
+                                  Click="AutoUpdateEnabled_Click" Margin="0,10,0,0" />
+                        <Button x:Name="CheckUpdatesButton" Content="Check for updates" Click="CheckUpdatesButton_Click"
+                                Background="{StaticResource AccentBrush}" Foreground="#071A15" BorderThickness="0"
+                                FontWeight="SemiBold" Padding="12,8" Margin="0,12,0,0" Cursor="Hand" />
+                        <TextBlock x:Name="UpdateStatusText" Text="Checked on startup and every 6 hours. Downloads are SHA-256 verified."
+                                   Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Grid>
 
-        <TextBlock Grid.Row="3" Text="v1.2.0  •  Windows 10/11 x64  •  Stop hotkey: Ctrl+Alt+Shift+F8"
+        <TextBlock Grid.Row="3" Text="v1.3.0  •  Windows 10/11 x64  •  Stop hotkey: Ctrl+Alt+Shift+F9"
                    Foreground="{StaticResource MutedBrush}" FontSize="11" HorizontalAlignment="Center" />
     </Grid>
 </Window>

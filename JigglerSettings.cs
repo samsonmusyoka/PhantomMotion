@@ -36,6 +36,12 @@ public sealed class JigglerSettings
     [JsonPropertyName("repeatAutoTypeText")]
     public bool RepeatAutoTypeText { get; set; } = true;
 
+    [JsonPropertyName("overlayEnabled")]
+    public bool OverlayEnabled { get; set; }
+
+    [JsonPropertyName("autoUpdateEnabled")]
+    public bool AutoUpdateEnabled { get; set; } = true;
+
     public static JigglerSettings Load()
     {
         try

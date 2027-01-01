@@ -8,6 +8,12 @@ public static class NativeMethods
     internal const uint Continuous = 0x80000000;
     internal const uint SystemRequired = 0x00000001;
     internal const uint DisplayRequired = 0x00000002;
+    internal const int GwlExStyle = -20;
+    internal const uint WsExTopmost = 0x00000008;
+    internal const uint WsExTransparent = 0x00000020;
+    internal const uint WsExToolWindow = 0x00000080;
+    internal const uint WsExNoActivate = 0x08000000;
+    internal const uint WdaExcludeFromCapture = 0x00000011;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Point
@@ -76,6 +82,20 @@ public static class NativeMethods
 
     [DllImport("user32.dll")]
     internal static extern short GetAsyncKeyState(int virtualKey);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    internal static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    internal static extern IntPtr SetWindowLongPtr(IntPtr window, int index, IntPtr value);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool SetWindowDisplayAffinity(IntPtr window, uint affinity);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool IsWindowVisible(IntPtr window);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

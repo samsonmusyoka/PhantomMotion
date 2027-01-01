@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$Executable,
     [string]$ScreenshotPath = (Join-Path $env:TEMP "PhantomMotion-ui.png"),
-    [switch]$SelectTyper
+    [switch]$SelectTyper,
+    [switch]$SelectOverlay
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,14 +35,15 @@ try {
     [PhantomWindow]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
     [PhantomWindow]::SetWindowPos($process.MainWindowHandle, [IntPtr]::Zero, 0, 0, 0, 0, 0x0041) | Out-Null
     Start-Sleep -Milliseconds 500
-    if ($SelectTyper) {
+    if ($SelectTyper -or $SelectOverlay) {
         Add-Type -AssemblyName UIAutomationClient
         Add-Type -AssemblyName UIAutomationTypes
         $root = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+        $tabName = if ($SelectOverlay) { "OVERLAY" } else { "AUTO TYPER" }
         $condition = New-Object System.Windows.Automation.PropertyCondition (
-            [System.Windows.Automation.AutomationElement]::NameProperty, "AUTO TYPER")
+            [System.Windows.Automation.AutomationElement]::NameProperty, $tabName)
         $tab = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-        if ($null -eq $tab) { throw "Could not find the Auto Typer tab." }
+        if ($null -eq $tab) { throw "Could not find the $tabName tab." }
         $pattern = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
         ([System.Windows.Automation.SelectionItemPattern]$pattern).Select()
         Start-Sleep -Milliseconds 300

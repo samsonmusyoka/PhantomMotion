@@ -3,16 +3,16 @@
 **Human-like mouse jiggler and Windows keep-awake utility**
 Created and developed by **Samson Musyoka (SKMusyoka)**.
 
-PhantomMotion moves the pointer along smooth quadratic Bézier paths and types text into the foreground application with randomized, human-like timing. It uses native Windows APIs to keep the system awake, reset the idle timer, and send Unicode keyboard input. Version 1.2 adds the adjustable background auto typer; the original PowerShell mouse-jiggler script remains available.
+PhantomMotion moves the pointer along smooth quadratic Bézier paths, types text into the foreground application with randomized, human-like timing, and can show a capture-excluded privacy overlay. It uses native Windows APIs to keep the system awake, reset the idle timer, send Unicode keyboard input, and verify updates from GitHub. Version 1.3 adds the overlay, automatic update checks, and an explicit minimize control; the original PowerShell mouse-jiggler script remains available.
 
 ## Download
 
 Get the latest Windows x64 executable from [GitHub Releases](https://github.com/samsonmusyoka/PhantomMotion/releases/latest).
 
-1. Download and extract `PhantomMotion-1.2.0-win-x64.zip`.
+1. Download and extract `PhantomMotion-1.3.0-win-x64.zip`.
 2. Run `PhantomMotion.exe`.
 3. Configure movement and/or the Auto Typer, then click **Start automation**.
-4. Click **Stop automation** when finished, or press **Ctrl+Alt+Shift+F8** from anywhere.
+4. Click **Stop automation** when finished, or press **Ctrl+Alt+Shift+F9** from anywhere.
 
 **No PowerShell, .NET installation, or administrator rights are required.** The executable is self-contained and supports Windows 10/11 x64. Windows may show SmartScreen warnings for a new unsigned application.
 
@@ -31,6 +31,22 @@ Get the latest Windows x64 executable from [GitHub Releases](https://github.com/
 - Adjustable Unicode auto typer with randomized human pacing (20–300 WPM)
 - Auto Typer pauses whenever PhantomMotion itself is focused
 - Optional repeated typing and a global stop hotkey
+- Explicit minimize button and tray-menu minimize action
+- Toggleable always-on-top, click-through privacy overlay
+- Windows `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` support on Windows 10 2004+
+- Automatic GitHub release checks with SHA-256-verified self-update
+
+## Privacy overlay
+
+Open the **OVERLAY** tab and enable **Show capture-excluded overlay**. A compact status panel appears in the top-right corner and remains above full-screen applications. It is click-through, takes no keyboard focus, is hidden from the taskbar and Alt+Tab, and is excluded from supported screen-capture APIs on Windows 10 version 2004 and later.
+
+The overlay shows automation state, move count, typed-character count, and elapsed time. Toggle it from the OVERLAY tab or the system-tray menu. If Windows does not support capture exclusion, PhantomMotion reports that the overlay is visible but not capture-excluded.
+
+## Automatic updates
+
+PhantomMotion checks the latest GitHub release on startup and every six hours when **Check GitHub for updates automatically** is enabled. If a newer version is found, you can review the release notes and choose to install it. The executable is downloaded over HTTPS, checked against the release `SHA256SUMS.txt`, and installed through a temporary updater process that restarts PhantomMotion.
+
+Use **Check for updates** in the OVERLAY tab for a manual check. No PowerShell or .NET installation is needed for updating.
 
 ## Auto Typer
 
@@ -42,7 +58,7 @@ Get the latest Windows x64 executable from [GitHub Releases](https://github.com/
 
 PhantomMotion sends one Unicode keyboard event per character with randomized delay, extra pauses after punctuation, and longer pauses at spaces. It types only while another application is in the foreground and automatically waits when you return to PhantomMotion. Enable **Repeat the text until stopped** to loop the text.
 
-Press **Ctrl+Alt+Shift+F8** to stop automation from any application. Applications running with higher privileges than PhantomMotion may reject injected input for security reasons.
+Press **Ctrl+Alt+Shift+F9** to stop automation from any application. Applications running with higher privileges than PhantomMotion may reject injected input for security reasons.
 
 ## Usage notes
 
@@ -80,6 +96,17 @@ The Unicode auto typer has an isolated end-to-end test that types into a tempora
 powershell -ExecutionPolicy Bypass -File .\tools\smoke-typer.ps1 -Executable .\publish\PhantomMotion.exe
 ```
 
+Overlay, update, minimize, and hotkey checks are also available:
+
+```powershell
+.\publish\PhantomMotion.exe --overlay-test
+.\publish\PhantomMotion.exe --update-test
+.\publish\PhantomMotion.exe --check-update
+powershell -ExecutionPolicy Bypass -File .\tools\smoke-minimize.ps1 -Executable .\publish\PhantomMotion.exe
+powershell -ExecutionPolicy Bypass -File .\tools\smoke-hotkey.ps1 -Executable .\publish\PhantomMotion.exe
+powershell -ExecutionPolicy Bypass -File .\tools\smoke-updater.ps1 -Executable .\publish\PhantomMotion.exe
+```
+
 ## PowerShell version
 
 The original dependency-free script is included as `jiggler.ps1` and as a release asset:
@@ -98,6 +125,9 @@ Press `Ctrl+C` to stop the script. It runs with the original ~15-second cadence.
 | `mouse_event` | Send a zero-distance move to reset idle input |
 | `SetThreadExecutionState` | Request system and optional display keep-awake |
 | `SendInput` | Send Unicode key-down/key-up events to the foreground app |
+| `SetWindowDisplayAffinity` | Exclude the privacy overlay from supported screen captures |
+| `WS_EX_TOPMOST` / `WS_EX_TRANSPARENT` / `WS_EX_NOACTIVATE` | Keep the overlay above apps without taking focus or clicks |
+| GitHub Releases API + SHA-256 | Detect, download, verify, and install updates |
 | Quadratic Bézier + smoothstep | Generate natural acceleration, travel, and deceleration |
 | Target history | Enforce destination separation and avoid recent targets |
 
