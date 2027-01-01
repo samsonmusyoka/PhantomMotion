@@ -1,0 +1,59 @@
+<Window x:Class="PhantomMotion.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PhantomMotion" Width="520" Height="620"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        Background="{StaticResource BackgroundBrush}" Icon="assets/phantom.png">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="PHANTOMMOTION" FontSize="13" FontWeight="SemiBold"
+                       Foreground="{StaticResource AccentBrush}" />
+            <TextBlock Text="Human-like mouse movement" FontSize="23" FontWeight="SemiBold" Margin="0,3,0,0" />
+            <TextBlock Text="Smooth Bézier movement and Windows keep-awake."
+                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="12" Margin="0,12,0,0">
+            <StackPanel>
+                <Grid>
+                    <StackPanel>
+                        <TextBlock x:Name="StatusText" Text="Ready" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock x:Name="DetailText" Text="Press Start when you are ready." Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <Ellipse x:Name="StatusDot" Width="12" Height="12" Fill="#64748B" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" />
+                </Grid>
+                <Button x:Name="StartButton" Content="Start jiggling" Click="StartButton_Click"
+                        Background="{StaticResource AccentBrush}" Foreground="#071A15" BorderThickness="0"
+                        FontWeight="SemiBold" Padding="12,8" Margin="0,12,0,0" Cursor="Hand" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Row="2" Margin="0,12,0,0">
+            <TextBlock Text="MOVEMENT" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" />
+            <TextBlock Text="Interval between moves (seconds)" Margin="0,10,0,5" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="MinimumInterval" Text="12" Padding="8,6" />
+                <TextBlock Grid.Column="1" Text="to" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="12,0" />
+                <TextBox x:Name="MaximumInterval" Grid.Column="2" Text="18" Padding="8,6" />
+            </Grid>
+            <CheckBox x:Name="PauseOnManualMovement" Content="Pause the current move when I move the mouse" IsChecked="True" />
+            <CheckBox x:Name="KeepDisplayAwake" Content="Keep the display awake as well as the system" IsChecked="True" />
+            <CheckBox x:Name="MinimizeToTray" Content="Minimize to the system tray instead of the taskbar" IsChecked="True" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="3" Text="v1.1.0  •  Windows 10/11 x64  •  No PowerShell required"
+                   Foreground="{StaticResource MutedBrush}" FontSize="11" HorizontalAlignment="Center" />
+    </Grid>
+</Window>

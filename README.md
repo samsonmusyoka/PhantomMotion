@@ -1,83 +1,84 @@
-<!--
-SEO Keywords: mouse jiggler, powershell mouse jiggler, powershell keep awake,
-SetThreadExecutionState, RDP mouse jiggler, human mouse movement, bezier mouse mover,
-user32 mouse_event, SKMusyoka, Samson Musyoka, PhantomMotion, samsonmusyoka,
-windows idle reset, mouse mover script, prevent screen lock powershell,
-cursor automation powershell, win32 mouse automation
--->
-
 # PhantomMotion
 
-### PowerShell Mouse Jiggler & Windows Keep-Awake Utility
+**Human-like mouse jiggler and Windows keep-awake utility**
+Created and developed by **Samson Musyoka (SKMusyoka)**.
 
-**Created and developed by Samson Musyoka (SKMusyoka)**
+PhantomMotion moves the pointer along smooth quadratic Bézier paths with randomized speed, pauses, jitter, and destinations. It uses native Windows APIs to keep the system awake and reset the idle timer. Version 1.1 adds a native desktop application with system-tray controls; the original PowerShell script remains available.
 
-[![Author](https://img.shields.io/badge/author-Samson%20Musyoka%20(SKMusyoka)-blue)](https://github.com/samsonmusyoka)
-[![GitHub](https://img.shields.io/badge/github-samsonmusyoka-181717?logo=github)](https://github.com/samsonmusyoka)
-[![Platform](https://img.shields.io/badge/platform-Windows-0078D6)](https://www.microsoft.com/windows)
-[![Language](https://img.shields.io/badge/language-PowerShell%20%2B%20C%23-5391FE)](https://docs.microsoft.com/powershell/)
-[![Version](https://img.shields.io/badge/version-1.0-green)](https://github.com/samsonmusyoka/PhantomMotion)
-[![License](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
+## Download
 
----
+Get the latest Windows x64 executable from [GitHub Releases](https://github.com/samsonmusyoka/PhantomMotion/releases/latest).
 
-## About PhantomMotion
+1. Download and extract `PhantomMotion-1.1.0-win-x64.zip`.
+2. Run `PhantomMotion.exe`.
+3. Choose your interval and click **Start jiggling**.
+4. Click **Stop jiggling** when finished.
 
-**PhantomMotion** is a free, single-file PowerShell mouse jiggler and Windows keep-awake utility created by **Samson Musyoka (SKMusyoka)**. It moves the mouse along **smooth quadratic Bézier paths** with **smoothstep easing**, randomizes destinations across the full screen, avoids recently visited targets, and keeps Windows awake using the native **`SetThreadExecutionState`** Win32 API.
+**No PowerShell, .NET installation, or administrator rights are required.** The executable is self-contained and supports Windows 10/11 x64. Windows may show SmartScreen warnings for a new unsigned application.
 
-Unlike basic jigglers that shake the cursor by a few pixels, PhantomMotion simulates **human-like cursor motion** — variable duration, occasional mid-path pauses, positional jitter, and destination separation — making it suitable for **desktop automation testing, Remote Desktop (RDP) experimentation, PowerShell/Win32 learning, and legitimate system-availability scenarios**.
+## Desktop features
 
-Built with **PowerShell 5+, embedded C#, and native Win32 APIs** (`user32.dll`, `kernel32.dll`). **Zero dependencies. No installer. No admin required.**
+- Smooth Bézier movement with smoothstep acceleration and deceleration
+- Randomized 12–18 second default cadence, configurable from 1 second to 1 hour
+- Five-percent screen margin and bounded cursor coordinates
+- Remembers the last eight destinations to avoid repeats
+- Optional pause when manual mouse movement is detected (local sessions only)
+- Optional system + display keep-awake, or system-only keep-awake
+- System-tray menu with Show, Start / Stop, and Exit
+- Optional minimize-to-tray behavior
+- Settings saved under `%LOCALAPPDATA%\PhantomMotion\settings.json`
+- Responsive interface: movement runs asynchronously and stops immediately on request
 
----
+## Usage notes
 
-## ✨ Key Features
+Use this utility for legitimate availability, presentations, testing, or learning scenarios. Follow the policies of your device administrator and any remote-desktop provider. PhantomMotion does not guarantee compatibility with monitoring software or bypass session security policies.
 
-- ✅ **Smooth Bézier mouse movement** — quadratic Bézier curves with smoothstep easing
-- ✅ **Human-like behavior** — randomized speed, pauses, jitter, and target selection
-- ✅ **No-repeat destination tracking** — remembers the last 8 targets and enforces minimum separation
-- ✅ **Keep-awake via `SetThreadExecutionState`** — prevents automatic system sleep & display power-off
-- ✅ **Remote Desktop (RDP) compatible** — absolute cursor positioning via `SetCursorPos`
-- ✅ **Pure PowerShell + C# Win32** — no third-party modules, no installers
-- ✅ **Single `.ps1` file** — portable, auditable, easy to review
-- ✅ **Screen-boundary safe** — 5% edge margin, clamped coordinates
-- ✅ **Idle-timer reset pings** — `mouse_event(MOVE, 0, 0)` keeps Windows active between moves
-- ✅ **~15-second randomized cadence** — configurable travel distance & separation
+Movement uses the primary display bounds. In Remote Desktop sessions, manual-movement interruption is disabled because remote cursor reporting can differ. Closing the window minimizes to the tray when that option is enabled; choose **Exit** from the tray menu to stop completely.
 
----
+The keep-awake request is released when movement stops or the application exits.
 
-## 🧠 How It Works
+## Build from source
 
-| Component | Purpose |
-|-----------|---------|
-| `GetCursorPos` | Reads the current cursor position |
-| `SetCursorPos` | Absolute cursor positioning (works in RDP) |
-| `GetSystemMetrics` | Detects screen resolution (SM_CXSCREEN / SM_CYSCREEN) |
-| `mouse_event` | Sends a 0,0 move to reset the Windows idle timer |
-| `SetThreadExecutionState` | Requests the OS to stay awake (system + display) |
-| **Quadratic Bézier** | Generates curved, human-like cursor paths |
-| **Smoothstep easing** | Gives acceleration & deceleration to each move |
-
-PhantomMotion uses **`ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED`** to keep both the system and the display awake. It polls the cursor position before each move and — on local consoles only — aborts the current move if the user grabs the mouse (anti-hijack protection).
-
----
-
-## 🖥️ Remote Desktop Compatibility
-
-PhantomMotion detects RDP sessions via the `SESSIONNAME` environment variable and uses **absolute cursor positioning** (`SetCursorPos`) so movement remains reliable inside Remote Desktop — even when applications like **Microsoft Word** capture the I-beam cursor.
-
-The user-hijack check is **automatically disabled in RDP sessions**, since cursor position reporting differs across remote sessions.
-
-> **Note:** PhantomMotion does not guarantee that minimized RDP sessions will continue rendering normally in screen-recording applications, nor that third-party time-tracking or employee-monitoring software will classify generated movement as human activity. Behavior depends on Windows configuration, application policies, and remote-session settings.
-
----
-
-## 📦 Installation
-
-**No installation required.** PhantomMotion is a single PowerShell script.
-
-### Option A — Clone the repository
+Requirements: Windows 10/11, .NET 8 SDK, and x64 runtime.
 
 ```powershell
 git clone https://github.com/samsonmusyoka/PhantomMotion.git
 cd PhantomMotion
+dotnet build -c Release
+dotnet publish -c Release -o publish
+```
+
+The published executable is `publish\PhantomMotion.exe`.
+
+Run the native API smoke test with:
+
+```powershell
+.\publish\PhantomMotion.exe --smoke-test
+Get-Content "$env:TEMP\PhantomMotion-smoke-test.txt"
+```
+
+The movement engine can be exercised for one cycle with `PhantomMotion.exe --engine-test`; the result is written to `%TEMP%\PhantomMotion-engine-test.txt`. The UI launch test is available as `tools\smoke-ui.ps1`.
+
+## PowerShell version
+
+The original dependency-free script is included as `jiggler.ps1` and as a release asset:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\jiggler.ps1
+```
+
+Press `Ctrl+C` to stop the script. It runs with the original ~15-second cadence.
+
+## How it works
+
+| Component | Purpose |
+|-----------|---------|
+| `GetCursorPos` / `SetCursorPos` | Read and set the cursor position |
+| `mouse_event` | Send a zero-distance move to reset idle input |
+| `SetThreadExecutionState` | Request system and optional display keep-awake |
+| Quadratic Bézier + smoothstep | Generate natural acceleration, travel, and deceleration |
+| Target history | Enforce destination separation and avoid recent targets |
+
+## License
+
+[MIT](LICENSE) — Copyright © 2027 Samson Musyoka (SKMusyoka).
