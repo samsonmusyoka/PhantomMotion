@@ -63,6 +63,8 @@ public partial class MainWindow : Window
         RepeatAutoTypeText.IsChecked = settings.RepeatAutoTypeText;
         OverlayEnabled.IsChecked = settings.OverlayEnabled;
         AutoUpdateEnabled.IsChecked = settings.AutoUpdateEnabled;
+        GeminiModel.Text = settings.GeminiModel;
+        GeminiPrompt.Text = settings.GeminiPrompt;
         GeminiKeyStatusText.Text = SecretStore.HasKey
             ? "API key saved securely for this Windows user."
             : "No API key saved.";
@@ -236,10 +238,16 @@ public partial class MainWindow : Window
 
     private async void CaptureScreenshotButton_Click(object sender, RoutedEventArgs e) => await CaptureScreenshotAsync();
 
-    private async Task CaptureScreenshotAsync()
+    private async void CaptureAndAskButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (await CaptureScreenshotAsync())
+            await AskGeminiAsync();
+    }
+
+    private async Task<bool> CaptureScreenshotAsync()
     {
         if (assistantBusy)
-            return;
+            return false;
         assistantBusy = true;
         CaptureScreenshotButton.IsEnabled = false;
         AskGeminiButton.IsEnabled = false;
@@ -262,10 +270,12 @@ public partial class MainWindow : Window
             CaptureStatusText.Text = $"Captured {result.Width}×{result.Height}. Saved locally: {result.FilePath}";
             GeminiStatusText.Text = "Screenshot ready. Add a prompt and choose Ask Gemini.";
             await Task.Delay(350);
+            return true;
         }
         catch (Exception ex)
         {
             CaptureStatusText.Text = $"Screenshot failed: {ex.Message}";
+            return false;
         }
         finally
         {
@@ -332,9 +342,14 @@ public partial class MainWindow : Window
             return;
         }
         string model = GeminiModel.Text.Trim();
+        if (string.IsNullOrWhiteSpace(model))
+            model = GeminiService.DefaultModel;
         string prompt = GeminiPrompt.Text.Trim();
         if (string.IsNullOrWhiteSpace(prompt))
             prompt = "Read the screenshot and answer the question concisely.";
+        settings.GeminiModel = model;
+        settings.GeminiPrompt = prompt;
+        settings.Save();
 
         assistantBusy = true;
         CaptureScreenshotButton.IsEnabled = false;
@@ -470,6 +485,8 @@ public partial class MainWindow : Window
         ToggleFullOverlayMode(false);
     }
 
+    private void HeaderOverlayButton_Click(object sender, RoutedEventArgs e) => ToggleFullOverlayMode();
+
     private void ToggleFullOverlayMode() => ToggleFullOverlayMode(!isFullOverlayMode);
 
     private void ToggleFullOverlayMode(bool enabled)
@@ -529,10 +546,13 @@ public partial class MainWindow : Window
         ResizeMode = ResizeMode.CanResize;
         Topmost = true;
         ShowInTaskbar = false;
-        AllowsTransparency = false;
         Background = (Brush)FindResource("BackgroundBrush");
-        MinWidth = 420;
-        MinHeight = 520;
+        RootGrid.Margin = new Thickness(14);
+        BrandLogo.Width = 44;
+        BrandLogo.Height = 44;
+        HeaderSubtitle.Visibility = Visibility.Collapsed;
+        MinWidth = 460;
+        MinHeight = 560;
         Width = Math.Clamp(settings.FullOverlayWidth, MinWidth,
             Math.Max(MinWidth, SystemParameters.VirtualScreenWidth));
         Height = Math.Clamp(settings.FullOverlayHeight, MinHeight,
@@ -551,7 +571,10 @@ public partial class MainWindow : Window
         ResizeMode = ResizeMode.NoResize;
         Topmost = false;
         ShowInTaskbar = true;
-        AllowsTransparency = false;
+        RootGrid.Margin = new Thickness(22);
+        BrandLogo.Width = 58;
+        BrandLogo.Height = 58;
+        HeaderSubtitle.Visibility = Visibility.Visible;
         MinWidth = 0;
         MinHeight = 0;
         Width = normalWindowWidth;

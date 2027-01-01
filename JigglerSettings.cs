@@ -65,6 +65,12 @@ public sealed class JigglerSettings
     [JsonPropertyName("typingCorrectionPercent")]
     public int TypingCorrectionPercent { get; set; } = 2;
 
+    [JsonPropertyName("geminiModel")]
+    public string GeminiModel { get; set; } = "gemini-3.5-flash-lite";
+
+    [JsonPropertyName("geminiPrompt")]
+    public string GeminiPrompt { get; set; } = "Read the screenshot and answer the question concisely.";
+
     public static JigglerSettings Load()
     {
         try
@@ -84,6 +90,14 @@ public sealed class JigglerSettings
             settings.AutoTypeText ??= "";
             if (settings.AutoTypeText.Length > 10000)
                 settings.AutoTypeText = settings.AutoTypeText[..10000];
+            settings.GeminiModel = string.IsNullOrWhiteSpace(settings.GeminiModel)
+                ? "gemini-3.5-flash-lite" : settings.GeminiModel.Trim();
+            if (settings.GeminiModel.Length > 100)
+                settings.GeminiModel = settings.GeminiModel[..100];
+            settings.GeminiPrompt = string.IsNullOrWhiteSpace(settings.GeminiPrompt)
+                ? "Read the screenshot and answer the question concisely." : settings.GeminiPrompt;
+            if (settings.GeminiPrompt.Length > 4000)
+                settings.GeminiPrompt = settings.GeminiPrompt[..4000];
             return settings;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)

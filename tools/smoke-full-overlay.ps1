@@ -27,6 +27,24 @@ try {
     if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw "PhantomMotion did not open." }
 
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+    $headerToggleCondition = New-Object System.Windows.Automation.PropertyCondition (
+        [System.Windows.Automation.AutomationElement]::NameProperty, "Toggle full-window overlay")
+    $headerToggle = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $headerToggleCondition)
+    if ($null -eq $headerToggle) { throw "Could not find the header overlay toggle." }
+    $headerInvoke = $headerToggle.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+    ([System.Windows.Automation.InvokePattern]$headerInvoke).Invoke()
+    Start-Sleep -Milliseconds 700
+    $handle = $process.MainWindowHandle
+    $style = [FullOverlayTestWindow]::GetWindowLongPtr($handle, -20).ToInt64()
+    $affinity = [uint32]0
+    [FullOverlayTestWindow]::GetWindowDisplayAffinity($handle, [ref]$affinity) | Out-Null
+    if (($style -band 0x80) -eq 0 -or $affinity -ne 0x11) { throw "Header overlay toggle did not enable overlay styles." }
+    ([System.Windows.Automation.InvokePattern]$headerInvoke).Invoke()
+    Start-Sleep -Milliseconds 700
+    $style = [FullOverlayTestWindow]::GetWindowLongPtr($handle, -20).ToInt64()
+    [FullOverlayTestWindow]::GetWindowDisplayAffinity($handle, [ref]$affinity) | Out-Null
+    if (($style -band 0x80) -ne 0 -or $affinity -ne 0) { throw "Header overlay toggle did not clear overlay styles." }
+
     $tabCondition = New-Object System.Windows.Automation.PropertyCondition (
         [System.Windows.Automation.AutomationElement]::NameProperty, "OVERLAY")
     $tab = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $tabCondition)

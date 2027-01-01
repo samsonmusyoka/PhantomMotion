@@ -23,6 +23,8 @@ public static class UpdateService
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"PhantomMotion/{CurrentVersion}");
         client.Timeout = TimeSpan.FromSeconds(20);
         using var response = await client.GetAsync(LatestReleaseUrl, token);
+        if (response.StatusCode == HttpStatusCode.Forbidden || response.StatusCode == HttpStatusCode.TooManyRequests)
+            throw new InvalidOperationException("GitHub update check is rate-limited (403). Try again later.");
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync(token);
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: token);

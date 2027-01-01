@@ -3,13 +3,13 @@
 **Human-like mouse jiggler and Windows keep-awake utility**
 Created and developed by **Samson Musyoka (SKMusyoka)**.
 
-PhantomMotion moves the pointer along smooth quadratic Bézier paths, types text into the foreground application with randomized, human-like timing, and can turn the entire tool into a capture-excluded floating overlay. It uses native Windows APIs to keep the system awake, reset the idle timer, send Unicode keyboard input, and verify updates from GitHub. Version 1.5 adds a visible screen-capture assistant with local Gemini key protection and copyable answers; the original PowerShell mouse-jiggler script remains available.
+PhantomMotion moves the pointer along smooth quadratic Bézier paths, types text into the foreground application with randomized, human-like timing, and can turn the entire tool into a capture-excluded floating overlay. It uses native Windows APIs to keep the system awake, reset the idle timer, send Unicode keyboard input, and verify updates from GitHub. Version 1.6 adds a compact overlay-first Assistant, one-step capture-and-ask, and Gemini 3.5 Flash-Lite support; the original PowerShell mouse-jiggler script remains available.
 
 ## Download
 
 Get the latest Windows x64 executable from [GitHub Releases](https://github.com/samsonmusyoka/PhantomMotion/releases/latest).
 
-1. Download and extract `PhantomMotion-1.5.0-win-x64.zip`.
+1. Download and extract `PhantomMotion-1.6.0-win-x64.zip`.
 2. Run `PhantomMotion.exe`.
 3. Configure movement and/or the Auto Typer, then click **Start automation**.
 4. Click **Stop automation** when finished, or press **Ctrl+Alt+Shift+F9** from anywhere.
@@ -40,6 +40,9 @@ Get the latest Windows x64 executable from [GitHub Releases](https://github.com/
 - Assistant tab with visible screenshot capture and saved preview
 - Gemini image/question requests with a locally DPAPI-protected API key
 - Copyable AI answers and a controlled handoff to Auto Typer
+- Compact Assistant layout with one-step **Capture & ask**
+- Gemini 3.5 Flash-Lite default model and actionable API errors
+- Header quick-toggle for full-window overlay mode
 
 ## Privacy overlay
 
@@ -49,7 +52,7 @@ The overlay shows automation state, move count, typed-character count, and elaps
 
 ## Full-window overlay mode
 
-Enable **Use entire tool as a floating overlay** in the OVERLAY tab to turn the complete PhantomMotion window into a borderless, resizable, always-on-top workspace. Drag the header to move it, resize from the edges, and use the **×** button to return to normal window mode.
+Enable **Use entire tool as a floating overlay** in the OVERLAY tab, or click the **▣** header button, to turn the complete PhantomMotion window into a borderless, resizable, always-on-top workspace. Drag the header to move it, resize from the edges, and use the **×** button to return to normal window mode. Movement, Auto Typer, Overlay, and Assistant tabs all remain available in overlay mode.
 
 The window is hidden while capture exclusion and safe extended styles are applied, then shown. Full-overlay mode uses an opaque background rather than a transparent/layered window, is hidden from the taskbar and Alt+Tab, and remains fully interactive. Capture exclusion is OS-dependent and does not hide the PhantomMotion process or bypass application policies.
 
@@ -57,11 +60,11 @@ The window is hidden while capture exclusion and safe extended styles are applie
 
 Open the **ASSISTANT** tab to capture the primary screen with a visible red capture indicator. The screenshot is saved under `%LOCALAPPDATA%\PhantomMotion\captures` and shown as a preview inside the overlay.
 
-Save a Gemini API key to protect it with Windows DPAPI for the current user. The key is never written to `settings.json`, the repository, or release assets. Enter a model and prompt, then choose **Ask Gemini** to send the visible screenshot and question to the Gemini `generateContent` API.
+Save a Gemini API key to protect it with Windows DPAPI for the current user. The key is never written to `settings.json`, the repository, or release assets. The default model is `gemini-3.5-flash-lite`; you can also choose `gemini-3.5-flash` or `gemini-3.1-flash-lite`. Enter a prompt, then choose **Capture & ask** for a one-step screenshot and Gemini request, or use **Capture screen** followed by **Ask Gemini**.
 
 Answers appear in a read-only, copyable panel. **Copy answer** places the text on the clipboard. **Use in Auto Typer** loads the answer into the existing typer, disables repeat, and selects the AUTO TYPER tab. Nothing is typed until you click **Start automation**, which runs the existing three-second countdown.
 
-The assistant does not hide capture from screen sharing, bypass monitoring, or emulate hardware input. Live Gemini calls require your own API key and network access.
+The assistant does not hide capture from screen sharing, bypass monitoring, or emulate hardware input. Live Gemini calls require your own API key and network access. Gemini errors now explain invalid keys, missing models, permission/quota problems, rate limits, and service outages.
 
 ## Automatic updates
 
