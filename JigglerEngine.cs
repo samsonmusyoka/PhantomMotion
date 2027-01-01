@@ -8,15 +8,18 @@ public sealed class JigglerEngine : IDisposable
     private readonly JigglerSettings settings;
     private CancellationTokenSource? cancellation;
     private Task? worker;
+    private Task? typerWorker;
     private readonly List<NativeMethods.Point> recentTargets = [];
     private string lastMessage = "Stopped";
     private int moves;
+    private int typedCharacters;
     private DateTime startedAt;
 
     public JigglerEngine(JigglerSettings settings) => this.settings = settings;
 
     public bool IsRunning => cancellation is not null;
     public int Moves => Volatile.Read(ref moves);
+    public int TypedCharacters => Volatile.Read(ref typedCharacters);
     public string LastMessage => Volatile.Read(ref lastMessage);
 
     public TimeSpan Elapsed => IsRunning ? DateTime.Now - startedAt : TimeSpan.Zero;
@@ -28,6 +31,7 @@ public sealed class JigglerEngine : IDisposable
         cancellation = new CancellationTokenSource();
         startedAt = DateTime.Now;
         Volatile.Write(ref moves, 0);
+        Volatile.Write(ref typedCharacters, 0);
         Volatile.Write(ref lastMessage, "Starting…");
         worker = Task.Run(() => Run(cancellation.Token));
     }
@@ -44,9 +48,12 @@ public sealed class JigglerEngine : IDisposable
         Stop();
         if (worker is not null)
             await worker;
+        if (typerWorker is not null)
+            await typerWorker;
         cancellation?.Dispose();
         cancellation = null;
         worker = null;
+        typerWorker = null;
     }
 
     public void Dispose()
@@ -66,6 +73,9 @@ public sealed class JigglerEngine : IDisposable
             double diagonal = Math.Sqrt((width * width) + (height * height));
             var bounds = new Bounds(width, height);
             var session = new SessionState(bounds, diagonal);
+
+            if (settings.AutoTypeEnabled && !string.IsNullOrWhiteSpace(settings.AutoTypeText))
+                typerWorker = Task.Run(() => RunAutoTyper(token), token);
 
             while (!token.IsCancellationRequested)
             {
@@ -98,6 +108,38 @@ public sealed class JigglerEngine : IDisposable
         finally
         {
             NativeMethods.SetThreadExecutionState(NativeMethods.Continuous);
+        }
+    }
+
+    private async Task RunAutoTyper(CancellationToken token)
+    {
+        try
+        {
+            for (int countdown = 3; countdown > 0; countdown--)
+            {
+                Volatile.Write(ref lastMessage, $"Auto typer starts in {countdown}…");
+                await Task.Delay(1000, token);
+            }
+
+            do
+            {
+                Volatile.Write(ref lastMessage, "Auto typer waiting for another app…");
+                bool completed = await AutoTyper.TypeOnceAsync(settings.AutoTypeText,
+                    settings.TypingWordsPerMinute, token, _ => Interlocked.Increment(ref typedCharacters));
+                if (!completed)
+                    break;
+                Volatile.Write(ref lastMessage, $"Auto typer typed {TypedCharacters} characters");
+                if (!settings.RepeatAutoTypeText)
+                    break;
+                await Task.Delay(1500, token);
+            } while (!token.IsCancellationRequested);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Volatile.Write(ref lastMessage, $"Auto typer error: {ex.Message}");
         }
     }
 

@@ -24,6 +24,18 @@ public sealed class JigglerSettings
     [JsonPropertyName("keepDisplayAwake")]
     public bool KeepDisplayAwake { get; set; } = true;
 
+    [JsonPropertyName("autoTypeEnabled")]
+    public bool AutoTypeEnabled { get; set; }
+
+    [JsonPropertyName("autoTypeText")]
+    public string AutoTypeText { get; set; } = "";
+
+    [JsonPropertyName("typingWordsPerMinute")]
+    public int TypingWordsPerMinute { get; set; } = 80;
+
+    [JsonPropertyName("repeatAutoTypeText")]
+    public bool RepeatAutoTypeText { get; set; } = true;
+
     public static JigglerSettings Load()
     {
         try
@@ -35,6 +47,10 @@ public sealed class JigglerSettings
                 return new JigglerSettings();
             settings.MinimumIntervalSeconds = Math.Clamp(settings.MinimumIntervalSeconds, 1, 3600);
             settings.MaximumIntervalSeconds = Math.Clamp(settings.MaximumIntervalSeconds, settings.MinimumIntervalSeconds, 3600);
+            settings.TypingWordsPerMinute = Math.Clamp(settings.TypingWordsPerMinute, 20, 300);
+            settings.AutoTypeText ??= "";
+            if (settings.AutoTypeText.Length > 10000)
+                settings.AutoTypeText = settings.AutoTypeText[..10000];
             return settings;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)

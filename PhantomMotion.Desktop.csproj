@@ -8,9 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>PhantomMotion</AssemblyName>
     <RootNamespace>PhantomMotion</RootNamespace>
-    <Version>1.1.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <Version>1.2.0</Version>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
     <Product>PhantomMotion</Product>
     <Description>Windows mouse jiggler and keep-awake utility</Description>
     <Copyright>Copyright © 2027 Samson Musyoka (SKMusyoka)</Copyright>
@@ -24,7 +24,7 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
-    <Resource Include="assets\phantom.png" />
+    <Resource Include="assets\phantom-brand.png" />
     <Resource Include="assets\phantom.ico" />
   </ItemGroup>
 </Project>

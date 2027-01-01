@@ -1,9 +1,9 @@
 <Window x:Class="PhantomMotion.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="PhantomMotion" Width="520" Height="620"
+        Title="PhantomMotion" Width="560" Height="650"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
-        Background="{StaticResource BackgroundBrush}" Icon="assets/phantom.png">
+        Background="{StaticResource BackgroundBrush}" Icon="assets/phantom-brand.png">
     <Grid Margin="22">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -12,48 +12,90 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0">
-            <TextBlock Text="PHANTOMMOTION" FontSize="13" FontWeight="SemiBold"
-                       Foreground="{StaticResource AccentBrush}" />
-            <TextBlock Text="Human-like mouse movement" FontSize="23" FontWeight="SemiBold" Margin="0,3,0,0" />
-            <TextBlock Text="Smooth Bézier movement and Windows keep-awake."
-                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
-        </StackPanel>
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image Source="assets/phantom-brand.png" Width="58" Height="58" Margin="0,0,14,0" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="PHANTOMMOTION" FontSize="13" FontWeight="SemiBold"
+                           Foreground="{StaticResource AccentBrush}" />
+                <TextBlock Text="Human-like mouse movement &amp; typing" FontSize="21" FontWeight="SemiBold" Margin="0,3,0,0" />
+                <TextBlock Text="Keep Windows awake and type naturally in the background."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,0,0" />
+            </StackPanel>
+        </Grid>
 
-        <Border Grid.Row="1" Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="12" Margin="0,12,0,0">
+        <Border Grid.Row="1" Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="12" Margin="0,14,0,0">
             <StackPanel>
                 <Grid>
                     <StackPanel>
                         <TextBlock x:Name="StatusText" Text="Ready" FontSize="18" FontWeight="SemiBold" />
-                        <TextBlock x:Name="DetailText" Text="Press Start when you are ready." Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                        <TextBlock x:Name="DetailText" Text="Press Start when you are ready." Foreground="{StaticResource MutedBrush}"
+                                   TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
                     </StackPanel>
                     <Ellipse x:Name="StatusDot" Width="12" Height="12" Fill="#64748B" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" />
                 </Grid>
-                <Button x:Name="StartButton" Content="Start jiggling" Click="StartButton_Click"
+                <Button x:Name="StartButton" Content="Start automation" Click="StartButton_Click"
                         Background="{StaticResource AccentBrush}" Foreground="#071A15" BorderThickness="0"
                         FontWeight="SemiBold" Padding="12,8" Margin="0,12,0,0" Cursor="Hand" />
             </StackPanel>
         </Border>
 
-        <StackPanel Grid.Row="2" Margin="0,12,0,0">
-            <TextBlock Text="MOVEMENT" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" />
-            <TextBlock Text="Interval between moves (seconds)" Margin="0,10,0,5" />
+        <Grid Grid.Row="2" Margin="0,14,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="10" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="MinimumInterval" Text="12" Padding="8,6" />
-                <TextBlock Grid.Column="1" Text="to" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="12,0" />
-                <TextBox x:Name="MaximumInterval" Grid.Column="2" Text="18" Padding="8,6" />
+                <RadioButton x:Name="MovementTab" GroupName="SettingsTabs" IsChecked="True"
+                             Content="MOVEMENT" Style="{StaticResource TabToggle}" Checked="Tab_Checked" />
+                <RadioButton x:Name="TyperTab" Grid.Column="2" GroupName="SettingsTabs"
+                             Content="AUTO TYPER" Style="{StaticResource TabToggle}" Checked="Tab_Checked" />
             </Grid>
-            <CheckBox x:Name="PauseOnManualMovement" Content="Pause the current move when I move the mouse" IsChecked="True" />
-            <CheckBox x:Name="KeepDisplayAwake" Content="Keep the display awake as well as the system" IsChecked="True" />
-            <CheckBox x:Name="MinimizeToTray" Content="Minimize to the system tray instead of the taskbar" IsChecked="True" />
-        </StackPanel>
 
-        <TextBlock Grid.Row="3" Text="v1.1.0  •  Windows 10/11 x64  •  No PowerShell required"
+            <StackPanel x:Name="MovementPanel" Grid.Row="1" Margin="0,14,0,0">
+                <TextBlock Text="Interval between moves (seconds)" Margin="0,0,0,5" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="MinimumInterval" Text="12" />
+                    <TextBlock Grid.Column="1" Text="to" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="12,0" />
+                    <TextBox x:Name="MaximumInterval" Grid.Column="2" Text="18" />
+                </Grid>
+                <CheckBox x:Name="PauseOnManualMovement" Content="Pause the current move when I move the mouse" IsChecked="True" />
+                <CheckBox x:Name="KeepDisplayAwake" Content="Keep the display awake as well as the system" IsChecked="True" />
+                <CheckBox x:Name="MinimizeToTray" Content="Minimize to the system tray instead of the taskbar" IsChecked="True" />
+            </StackPanel>
+
+            <StackPanel x:Name="TyperPanel" Grid.Row="1" Margin="0,14,0,0" Visibility="Collapsed">
+                <CheckBox x:Name="AutoTypeEnabled" Content="Enable background auto typer" />
+                <TextBlock Text="Text to type" Margin="0,8,0,5" />
+                <TextBox x:Name="AutoTypeText" Height="82" AcceptsReturn="True" TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto" MaxLength="10000" />
+                <Grid Margin="0,8,0,0">
+                    <TextBlock Text="Typing speed" />
+                    <TextBlock Text="{Binding Value, ElementName=TypingSpeed, StringFormat={}{0} WPM}"
+                               HorizontalAlignment="Right" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
+                </Grid>
+                <Slider x:Name="TypingSpeed" Minimum="20" Maximum="300" Value="80"
+                        TickFrequency="10" IsSnapToTickEnabled="True" Margin="0,2,0,0" />
+                <CheckBox x:Name="RepeatAutoTypeText" Content="Repeat the text until stopped" IsChecked="True" />
+                <TextBlock Text="After Start, switch to the target app. Typing pauses whenever PhantomMotion is focused. Press Ctrl+Alt+Shift+F8 to stop from anywhere."
+                           Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Grid.Row="3" Text="v1.2.0  •  Windows 10/11 x64  •  Stop hotkey: Ctrl+Alt+Shift+F8"
                    Foreground="{StaticResource MutedBrush}" FontSize="11" HorizontalAlignment="Center" />
     </Grid>
 </Window>

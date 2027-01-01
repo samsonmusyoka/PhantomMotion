@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Executable,
-    [string]$ScreenshotPath = (Join-Path $env:TEMP "PhantomMotion-ui.png")
+    [string]$ScreenshotPath = (Join-Path $env:TEMP "PhantomMotion-ui.png"),
+    [switch]$SelectTyper
 )
 
 $ErrorActionPreference = "Stop"
@@ -15,6 +16,8 @@ public class PhantomWindow {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extraInfo);
 }
 "@
 
@@ -31,6 +34,18 @@ try {
     [PhantomWindow]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
     [PhantomWindow]::SetWindowPos($process.MainWindowHandle, [IntPtr]::Zero, 0, 0, 0, 0, 0x0041) | Out-Null
     Start-Sleep -Milliseconds 500
+    if ($SelectTyper) {
+        Add-Type -AssemblyName UIAutomationClient
+        Add-Type -AssemblyName UIAutomationTypes
+        $root = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+        $condition = New-Object System.Windows.Automation.PropertyCondition (
+            [System.Windows.Automation.AutomationElement]::NameProperty, "AUTO TYPER")
+        $tab = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        if ($null -eq $tab) { throw "Could not find the Auto Typer tab." }
+        $pattern = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+        ([System.Windows.Automation.SelectionItemPattern]$pattern).Select()
+        Start-Sleep -Milliseconds 300
+    }
     $rect = New-Object PhantomWindow+RECT
     if (-not [PhantomWindow]::GetWindowRect($process.MainWindowHandle, [ref]$rect)) {
         throw "Could not read the application window bounds."

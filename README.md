@@ -3,16 +3,16 @@
 **Human-like mouse jiggler and Windows keep-awake utility**
 Created and developed by **Samson Musyoka (SKMusyoka)**.
 
-PhantomMotion moves the pointer along smooth quadratic Bézier paths with randomized speed, pauses, jitter, and destinations. It uses native Windows APIs to keep the system awake and reset the idle timer. Version 1.1 adds a native desktop application with system-tray controls; the original PowerShell script remains available.
+PhantomMotion moves the pointer along smooth quadratic Bézier paths and types text into the foreground application with randomized, human-like timing. It uses native Windows APIs to keep the system awake, reset the idle timer, and send Unicode keyboard input. Version 1.2 adds the adjustable background auto typer; the original PowerShell mouse-jiggler script remains available.
 
 ## Download
 
 Get the latest Windows x64 executable from [GitHub Releases](https://github.com/samsonmusyoka/PhantomMotion/releases/latest).
 
-1. Download and extract `PhantomMotion-1.1.0-win-x64.zip`.
+1. Download and extract `PhantomMotion-1.2.0-win-x64.zip`.
 2. Run `PhantomMotion.exe`.
-3. Choose your interval and click **Start jiggling**.
-4. Click **Stop jiggling** when finished.
+3. Configure movement and/or the Auto Typer, then click **Start automation**.
+4. Click **Stop automation** when finished, or press **Ctrl+Alt+Shift+F8** from anywhere.
 
 **No PowerShell, .NET installation, or administrator rights are required.** The executable is self-contained and supports Windows 10/11 x64. Windows may show SmartScreen warnings for a new unsigned application.
 
@@ -28,6 +28,21 @@ Get the latest Windows x64 executable from [GitHub Releases](https://github.com/
 - Optional minimize-to-tray behavior
 - Settings saved under `%LOCALAPPDATA%\PhantomMotion\settings.json`
 - Responsive interface: movement runs asynchronously and stops immediately on request
+- Adjustable Unicode auto typer with randomized human pacing (20–300 WPM)
+- Auto Typer pauses whenever PhantomMotion itself is focused
+- Optional repeated typing and a global stop hotkey
+
+## Auto Typer
+
+1. Open the **AUTO TYPER** tab.
+2. Enable **Enable background auto typer**.
+3. Enter or paste the text to type. Line breaks and tabs are supported.
+4. Adjust **Typing speed** from 20 to 300 words per minute.
+5. Click **Start automation**, then switch to the target application within the three-second countdown.
+
+PhantomMotion sends one Unicode keyboard event per character with randomized delay, extra pauses after punctuation, and longer pauses at spaces. It types only while another application is in the foreground and automatically waits when you return to PhantomMotion. Enable **Repeat the text until stopped** to loop the text.
+
+Press **Ctrl+Alt+Shift+F8** to stop automation from any application. Applications running with higher privileges than PhantomMotion may reject injected input for security reasons.
 
 ## Usage notes
 
@@ -59,6 +74,12 @@ Get-Content "$env:TEMP\PhantomMotion-smoke-test.txt"
 
 The movement engine can be exercised for one cycle with `PhantomMotion.exe --engine-test`; the result is written to `%TEMP%\PhantomMotion-engine-test.txt`. The UI launch test is available as `tools\smoke-ui.ps1`.
 
+The Unicode auto typer has an isolated end-to-end test that types into a temporary foreground window:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\smoke-typer.ps1 -Executable .\publish\PhantomMotion.exe
+```
+
 ## PowerShell version
 
 The original dependency-free script is included as `jiggler.ps1` and as a release asset:
@@ -76,6 +97,7 @@ Press `Ctrl+C` to stop the script. It runs with the original ~15-second cadence.
 | `GetCursorPos` / `SetCursorPos` | Read and set the cursor position |
 | `mouse_event` | Send a zero-distance move to reset idle input |
 | `SetThreadExecutionState` | Request system and optional display keep-awake |
+| `SendInput` | Send Unicode key-down/key-up events to the foreground app |
 | Quadratic Bézier + smoothstep | Generate natural acceleration, travel, and deceleration |
 | Target history | Enforce destination separation and avoid recent targets |
 

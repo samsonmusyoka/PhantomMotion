@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using Application = System.Windows.Application;
 using MessageBox = System.Windows.MessageBox;
@@ -21,6 +22,10 @@ public partial class MainWindow : Window
     private bool allowClose;
     private bool isExiting;
     private bool trayHintShown;
+    private HwndSource? windowSource;
+    private IntPtr windowHandle;
+    private const int StopHotkeyId = 0x5132;
+    private const uint HotkeyModifiers = 0x0002 | 0x0001 | 0x0004 | 0x4000;
 
     public MainWindow()
     {
@@ -29,6 +34,10 @@ public partial class MainWindow : Window
         MaximumInterval.Text = settings.MaximumIntervalSeconds.ToString();
         PauseOnManualMovement.IsChecked = settings.PauseOnManualMovement;
         KeepDisplayAwake.IsChecked = settings.KeepDisplayAwake;
+        AutoTypeEnabled.IsChecked = settings.AutoTypeEnabled;
+        AutoTypeText.Text = settings.AutoTypeText;
+        TypingSpeed.Value = settings.TypingWordsPerMinute;
+        RepeatAutoTypeText.IsChecked = settings.RepeatAutoTypeText;
         engine = new JigglerEngine(settings);
 
         trayIcon = new System.Windows.Forms.NotifyIcon
@@ -59,6 +68,7 @@ public partial class MainWindow : Window
             }
         };
         Closing += OnClosing;
+        SourceInitialized += (_, _) => RegisterStopHotkey();
     }
 
     private void UpdateSettingsControls()
@@ -68,7 +78,11 @@ public partial class MainWindow : Window
         MaximumInterval.IsEnabled = !running;
         PauseOnManualMovement.IsEnabled = !running;
         KeepDisplayAwake.IsEnabled = !running;
-        StartButton.Content = running ? "Stop jiggling" : "Start jiggling";
+        AutoTypeEnabled.IsEnabled = !running;
+        AutoTypeText.IsEnabled = !running;
+        TypingSpeed.IsEnabled = !running;
+        RepeatAutoTypeText.IsEnabled = !running;
+        StartButton.Content = running ? "Stop automation" : "Start automation";
         StartButton.Background = running
             ? new SolidColorBrush(Color.FromRgb(0xEF, 0x68, 0x68))
             : (Brush)FindResource("AccentBrush");
@@ -77,14 +91,23 @@ public partial class MainWindow : Window
             : new SolidColorBrush(Color.FromRgb(0x64, 0x74, 0x8B));
     }
 
+    private void Tab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (TyperPanel is null || MovementPanel is null)
+            return;
+        bool showTyper = TyperTab.IsChecked == true;
+        TyperPanel.Visibility = showTyper ? Visibility.Visible : Visibility.Collapsed;
+        MovementPanel.Visibility = showTyper ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void UpdateStatus()
     {
         bool running = engine.IsRunning;
         StatusText.Text = running ? "Running" : "Ready";
         DetailText.Text = running
-            ? $"{engine.LastMessage}  •  {engine.Moves} moves  •  {engine.Elapsed:hh\\:mm\\:ss}"
+            ? $"{engine.LastMessage}  •  {engine.Moves} moves  •  {engine.TypedCharacters} chars  •  {engine.Elapsed:hh\\:mm\\:ss}"
             : engine.LastMessage.StartsWith("Error") ? engine.LastMessage : "Press Start when you are ready.";
-        trayIcon.Text = running ? $"PhantomMotion — running ({engine.Moves} moves)" : "PhantomMotion — stopped";
+        trayIcon.Text = running ? $"PhantomMotion — running ({engine.Moves} moves, {engine.TypedCharacters} chars)" : "PhantomMotion — stopped";
     }
 
     private bool TryReadSettings()
@@ -102,6 +125,16 @@ public partial class MainWindow : Window
         settings.MaximumIntervalSeconds = maximum;
         settings.PauseOnManualMovement = PauseOnManualMovement.IsChecked == true;
         settings.KeepDisplayAwake = KeepDisplayAwake.IsChecked == true;
+        settings.AutoTypeEnabled = AutoTypeEnabled.IsChecked == true;
+        settings.AutoTypeText = AutoTypeText.Text;
+        settings.TypingWordsPerMinute = (int)TypingSpeed.Value;
+        settings.RepeatAutoTypeText = RepeatAutoTypeText.IsChecked == true;
+        if (settings.AutoTypeEnabled && string.IsNullOrWhiteSpace(settings.AutoTypeText))
+        {
+            MessageBox.Show("Enter some text before enabling the auto typer.", "Text required",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
         return true;
     }
 
@@ -162,6 +195,7 @@ public partial class MainWindow : Window
         allowClose = true;
         refreshTimer.Stop();
         await engine.StopAsync();
+        ReleaseStopHotkey();
         trayIcon.Visible = false;
         trayIcon.Dispose();
         Application.Current.Shutdown();
@@ -175,9 +209,41 @@ public partial class MainWindow : Window
         allowClose = true;
         refreshTimer.Stop();
         await engine.StopAsync();
+        ReleaseStopHotkey();
         trayIcon.Visible = false;
         trayIcon.Dispose();
         Application.Current.Shutdown();
+    }
+
+    private void RegisterStopHotkey()
+    {
+        windowHandle = new WindowInteropHelper(this).Handle;
+        windowSource = HwndSource.FromHwnd(windowHandle);
+        windowSource?.AddHook(WndProc);
+        if (!NativeMethods.RegisterHotKey(windowHandle, StopHotkeyId, HotkeyModifiers, 0x77))
+            DetailText.Text = "Could not register the global stop hotkey; use the Stop button instead.";
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message == 0x0312 && wParam.ToInt32() == StopHotkeyId)
+        {
+            handled = true;
+            if (engine.IsRunning)
+                Dispatcher.BeginInvoke(new Action(async () =>
+                {
+                    await engine.StopAsync();
+                    UpdateSettingsControls();
+                }));
+        }
+        return IntPtr.Zero;
+    }
+
+    private void ReleaseStopHotkey()
+    {
+        if (windowHandle != IntPtr.Zero)
+            NativeMethods.UnregisterHotKey(windowHandle, StopHotkeyId);
+        windowSource?.RemoveHook(WndProc);
     }
 
 }
